@@ -41,7 +41,7 @@ door/blocker handling were extended for NPC-driven maps without a compiled mesh.
 
 NMRiH does not expose C++ headers for its player, weapon, and objective classes.
 The extension needs a small set of virtual function slots to spawn fake clients,
-grant and switch weapons, and observe objective boundary inputs. **All slot
+grant and switch weapons, and drive hold-to-use objectives. **All slot
 indices live in gamedata**, never as hardcoded numbers in C++:
 
 All values were verified against the four NMRiH server binaries
@@ -54,17 +54,20 @@ and SourceMod's community gamedata:
 | `Spawn` | `CNMRiH_Player::Spawn` | 24 | 24 | 25 | 25 |
 | `Weapon_Switch` | `CBaseCombatCharacter::Weapon_Switch` | 275 | 275 | 276 | 276 |
 | `GiveNamedItem` | `CBasePlayer::GiveNamedItem` | 424 | 424 | 425 | 425 |
-| `AcceptInput` | `CBaseEntity::AcceptInput` | 38 | 38 | 39 | 39 |
+| `AcceptInput` | `CBaseEntity::AcceptInput` (sdkcall) | 38 | 38 | 39 | 39 |
 | `StartUsing` | `CNMRiH_Trigger_ProgressWeapon::StartUsing` (`Use`) | 104 | 104 | 105 | 105 |
-| `PickupCheck` | Diagnostic vfunc at `+0x4c` (Windows only) | 19 | 19 | - | - |
+| `PickupCheck` | Verified slot, reserved (the old diagnostic probe was removed) | 19 | 19 | - | - |
 
 Windows x86 uses an MSVC `__thiscall` ABI; Linux, Windows64, and other
-architectures use the native C++ ABI. The boundary `AcceptInput` observation
-patches a single vtable slot with `VirtualProtect` / `mprotect` using the
-gamedata slot index - no game code bytes are ever scanned or overwritten.
-Objective outputs are additionally observed through SourceMod's own
-`HookEntityOutput` callbacks (gamedata-driven, updated by the SM gamedata
-updater). After a game update, only the gamedata values need to be refreshed.
+architectures use the native C++ ABI. The active objective boundary is
+published by the companion `nmrih_objstep.sp` support plugin: it hooks the
+boundary's `OnObjectiveBegin` / `OnObjectiveEnd` outputs through SourceMod's
+gamedata-driven `HookEntityOutput` and pushes the targetname into the
+extension via the `NavBotNMRIHModInterface` native. The extension never
+patches game code, vtables, or bytes, and no raw `module base + RVA` function
+pointer or hardcoded struct offset is used in NMRiH production code (entity
+state is read through SourceMod datamap/netprop lookups). After a game
+update, only the gamedata values need to be refreshed.
 
 `navbot.games/game.nmrih.txt` is checked first, then SourceMod's
 `sdkhooks.games/game.nmrih.txt` and `sdktools.games/game.nmrih.txt`.

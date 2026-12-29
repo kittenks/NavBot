@@ -4,6 +4,7 @@
 #include <mods/basemod.h>
 #include "modhelpers.h"
 #include "mods/zps.h"
+#include "mods/nmrih.h"
 #include "mods.h"
 
 static cell_t Native_GetModName(IPluginContext* context, const cell_t* params)
@@ -201,4 +202,5 @@ void natives::mods::setup(std::vector<sp_nativeinfo_t>& nv)
 
 	natives::imodhelpers::setup(nv);
 	natives::mods::zps::setup(nv);
+	natives::mods::nmrih::setup(nv);
 }

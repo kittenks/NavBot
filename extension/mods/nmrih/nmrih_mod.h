@@ -130,19 +130,19 @@ public:
 
 	// Objective chain state tracked directly from the game: the done count and last
 	// completed name come from the extension's own objective_complete event listener,
-	// the active objective from the ObjectiveBegin / ObjectiveEnd inputs observed on
-	// boundary entities through the AcceptInput vtable hook (gamedata slot). No
-	// sm_nmsr_obj_* convar is read anywhere in the extension.
+	// the active objective from the boundary's OnObjectiveBegin / OnObjectiveEnd
+	// outputs, pushed by the companion support plugin (nmrih_objstep.sp) through the
+	// NavBotNMRIHModInterface native. No sm_nmsr_obj_* convar is read anywhere in
+	// the extension, and no game code or vtable is patched.
 	int GetObjectiveDoneCount() const { return m_objDoneCount; }
 	const char* GetLastCompletedObjectiveName() const { return m_objLastName; }
 	const char* GetActiveBoundaryName() const { return m_activeBoundary; }
 
-	// Called from the boundary AcceptInput vtable hook (nmrih_mod.cpp). "source"
-	// overrides the name shown in the log line.
-	void NotifyBoundaryInput(const char* inputName, CBaseEntity* boundary, const char* source = nullptr);
-	// Patches the boundary class's AcceptInput vtable slot once a boundary exists.
-	// The slot index comes from gamedata only; no game code is byte-patched.
-	void InstallBoundaryInputHook();
+	// SourceMod bridge: the support plugin pushes the boundary targetname when the
+	// game fires OnObjectiveBegin (set) / OnObjectiveEnd (clear) on an
+	// nmrih_objective_boundary entity.
+	void SMAPI_SetActiveObjectiveBoundary(const char* name);
+	void SMAPI_ClearActiveObjectiveBoundary(const char* name);
 
 	// True when a bot without a body is allowed to spawn itself through the engine.
 	bool IsAutoSpawnEnabled() const;

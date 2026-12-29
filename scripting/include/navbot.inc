@@ -324,6 +324,10 @@ public __ext_navbot_SetNTVOptional()
 	MarkNativeAsOptional("NavBotZPSModInterface.SetObjectiveGenericTargetEntity");
 	MarkNativeAsOptional("NavBotZPSModInterface.ResetObjective");
 
+	/* NMRiH Mod Interface */
+	MarkNativeAsOptional("NavBotNMRIHModInterface.SetActiveObjectiveBoundary");
+	MarkNativeAsOptional("NavBotNMRIHModInterface.ClearActiveObjectiveBoundary");
+
 	/* Mod Helpers */
 	MarkNativeAsOptional("NavBotModHelpers.IsEntityBreakable");
 	MarkNativeAsOptional("NavBotModHelpers.IsEntityDamageable");

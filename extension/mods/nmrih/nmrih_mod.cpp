@@ -13,59 +13,6 @@
 #include <cstdint>
 #include <cstdio>
 
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <sys/mman.h>
-#include <unistd.h>
-#endif
-
-// MSVC x86 passes `this` in ECX (__thiscall / __fastcall hook entry).
-// Linux x86/x64 and Windows x64 pass the explicit void* first argument via
-// their native C++ ABI, so no calling-convention keyword is used there.
-#if defined(_WIN32) && !defined(_WIN64)
-#define NMRIH_WIN32_X86 1
-#define NMRIH_THISCALL __thiscall
-#else
-#define NMRIH_THISCALL
-#endif
-
-// Temporarily make a code/vtable region writable across platforms.
-static bool NMRiHMakeWritable(void* addr, size_t len, unsigned long& oldprotect)
-{
-#ifdef _WIN32
-	DWORD old = 0;
-	if (!VirtualProtect(addr, len, PAGE_EXECUTE_READWRITE, &old))
-	{
-		return false;
-	}
-	oldprotect = old;
-	return true;
-#else
-	oldprotect = PROT_READ | PROT_WRITE | PROT_EXEC;
-	const long pageSize = sysconf(_SC_PAGESIZE);
-	const uintptr_t page = reinterpret_cast<uintptr_t>(addr) & ~(static_cast<uintptr_t>(pageSize) - 1);
-	const size_t span = (reinterpret_cast<uintptr_t>(addr) + len) - page;
-	return mprotect(reinterpret_cast<void*>(page), span, PROT_READ | PROT_WRITE | PROT_EXEC) == 0;
-#endif
-}
-
-static void NMRiHRestoreProtection(void* addr, size_t len, unsigned long oldprotect)
-{
-#ifdef _WIN32
-	DWORD old = 0;
-	VirtualProtect(addr, len, static_cast<DWORD>(oldprotect), &old);
-#else
-	(void)oldprotect;
-	// NMRiH vtables live in .data.rel.ro, which is read-only after relocation.
-	const long pageSize = sysconf(_SC_PAGESIZE);
-	const uintptr_t page = reinterpret_cast<uintptr_t>(addr) & ~(static_cast<uintptr_t>(pageSize) - 1);
-	const size_t span = (reinterpret_cast<uintptr_t>(addr) + len) - page;
-	mprotect(reinterpret_cast<void*>(page), span, PROT_READ);
-	__builtin___clear_cache(static_cast<char*>(addr), static_cast<char*>(addr) + len);
-#endif
-}
-
 // Controls the forced spawn of bots that have no body. Default on: without it nothing
 // spawns a fake client on a server that has no human player connected.
 static ConVar nmrih_autospawn("sm_navbot_nmrih_autospawn", "1", FCVAR_CHEAT,
@@ -117,12 +64,6 @@ CNMRiHMod::CNMRiHMod() :
 	ListenForGameEvent("objective_complete");
 	ListenForGameEvent("objective_fail");
 	ListenForGameEvent("player_extracted");
-	// Fires during round initialization right BEFORE the objective boundary burst
-	// (ObjectiveBegin/ObjectiveEnd on every nmrih_objective_boundary). Installing the
-	// AcceptInput hook from this event beats the burst even when the extension's
-	// game-frame Update() does not get a tick during level init (observed: burst and
-	// hook install in the same second, install 15s late).
-	ListenForGameEvent("nmrih_round_begin");
 }
 
 CNMRiHMod* CNMRiHMod::GetNMRiHMod()
@@ -152,18 +93,6 @@ void CNMRiHMod::FireGameEvent(IGameEvent* event)
 		m_objLastName[0] = '\0';
 		m_activeBoundary[0] = '\0';
 		m_roundStartTimer.Start(1.5f);
-		return;
-	}
-
-	if (std::strcmp(name, "nmrih_round_begin") == 0)
-	{
-		// One-shot (guarded inside): the boundary vtable must be patched before the
-		// ObjectiveBegin burst that follows this event within the same frame.
-		if (m_gamemode == NMRiHGamemodes::GAMEMODE_OBJECTIVE)
-		{
-			InstallBoundaryInputHook();
-		}
-
 		return;
 	}
 
@@ -230,14 +159,6 @@ void CNMRiHMod::FireGameEvent(IGameEvent* event)
 void CNMRiHMod::Update()
 {
 	CBaseMod::Update();
-
-	// Patch the boundary AcceptInput vtable as soon as the map has spawned a
-	// boundary (one-time: the vtable lives in the game module and survives map
-	// changes within the same server process).
-	if (m_gamemode == NMRiHGamemodes::GAMEMODE_OBJECTIVE)
-	{
-		InstallBoundaryInputHook();
-	}
 
 	// NMRiH only spawns players when a real client starts a round, so a server running
 	// nothing but fake clients leaves every bot a bodiless spectator forever. Hand out
@@ -316,14 +237,6 @@ void CNMRiHMod::OnMapStart()
 	m_roundStartTimer.Invalidate();
 	ReloadObjectiveTable();
 	UpdateObjectivePositions();
-
-	// Earliest possible AcceptInput patch attempt: map entities (including the
-	// objective boundaries) are spawned before OnMapStart. If none is reachable
-	// yet, the nmrih_round_begin handler and Update() retry.
-	if (m_gamemode == NMRiHGamemodes::GAMEMODE_OBJECTIVE)
-	{
-		InstallBoundaryInputHook();
-	}
 
 	// NMRiH zombies may not be in the bot's PVS and the base trace filter skips
 	// combat characters during line-of-sight, so bots can never "see" them.
@@ -595,151 +508,48 @@ void CNMRiHMod::ResetObjectiveChain()
 }
 
 // ---------------------------------------------------------------------------
-// Boundary AcceptInput hook.
+// Active objective boundary (SourceMod bridge).
 //
-// The game announces the objective it is waiting for by sending ObjectiveBegin /
-// ObjectiveEnd to the nmrih_objective_boundary entity (the boundary reacts by
-// firing its OnObjectiveBegin output, which the support plugin mirrors into a
-// display convar). CBaseEntity::AcceptInput's vtable slot comes from gamedata
-// (navbot.games / sdktools.games) - the same offset SDKTools and this extension
-// use to CALL it - so patching the boundary class's vtable slot observes every
-// input the game routes to a boundary
-// without hooking engine code or reading any sm_nmsr_obj_* convar.
+// The game announces the objective it is waiting for by firing OnObjectiveBegin /
+// OnObjectiveEnd on the nmrih_objective_boundary entity. The companion support
+// plugin (nmrih_objstep.sp) hooks those outputs through SourceMod's
+// HookEntityOutput and pushes the boundary targetname here through the
+// NavBotNMRIHModInterface native. The extension reads no plugin convar, patches
+// no vtable and never touches game code.
 // ---------------------------------------------------------------------------
 
-using AcceptInputFn = bool(NMRIH_THISCALL*)(void* pThis, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID);
-
-static AcceptInputFn s_origAcceptInput = nullptr;
-static bool s_acceptInputHookDone = false;
-
-static bool BoundaryAcceptInputCore(void* pThis, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID)
+void CNMRiHMod::SMAPI_SetActiveObjectiveBoundary(const char* name)
 {
-	if (pThis != nullptr && szInputName != nullptr &&
-		(V_strcasecmp(szInputName, "ObjectiveBegin") == 0 || V_strcasecmp(szInputName, "ObjectiveEnd") == 0))
-	{
-		CNMRiHMod* mod = CNMRiHMod::GetNMRiHMod();
-
-		if (mod != nullptr)
-		{
-			mod->NotifyBoundaryInput(szInputName, reinterpret_cast<CBaseEntity*>(pThis));
-		}
-	}
-
-	// Always continue into the real handler: the input must reach the boundary.
-	if (s_origAcceptInput != nullptr)
-	{
-		return s_origAcceptInput(pThis, szInputName, pActivator, pCaller, value, outputID);
-	}
-
-	return false;
-}
-
-#if defined(NMRIH_WIN32_X86)
-// MSVC x86 __thiscall slot: ECX = pThis, first stack arg = szInputName.
-// __fastcall with a dummy EDX parameter leaves the stack arguments in place.
-static bool __fastcall HookedBoundaryAcceptInput(void* pThis, void* /*edxUnused*/, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID)
-{
-	return BoundaryAcceptInputCore(pThis, szInputName, pActivator, pCaller, value, outputID);
-}
-#else
-// Linux x86/x64 and Windows x64: explicit pThis is the first ABI argument.
-static bool HookedBoundaryAcceptInput(void* pThis, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID)
-{
-	return BoundaryAcceptInputCore(pThis, szInputName, pActivator, pCaller, value, outputID);
-}
-#endif
-
-void CNMRiHMod::NotifyBoundaryInput(const char* inputName, CBaseEntity* boundary, const char* source)
-{
-	if (boundary == nullptr || inputName == nullptr)
+	if (name == nullptr || name[0] == '\0')
 	{
 		return;
 	}
 
-	char targetname[128] = { '\0' };
-	size_t len = 0;
+	const bool changed = (V_strcasecmp(m_activeBoundary, name) != 0);
+	V_strncpy(m_activeBoundary, name, sizeof(m_activeBoundary));
 
-	if (!entprops->GetEntPropString(boundary, Prop_Data, "m_iName", targetname, sizeof(targetname), len) ||
-		targetname[0] == '\0')
+	if (changed)
 	{
-		return;
-	}
-
-	const char* via = (source != nullptr) ? source : "AcceptInput";
-
-	if (V_strcasecmp(inputName, "ObjectiveBegin") == 0)
-	{
-		// The ObjectiveBegin input and the OnObjectiveBegin output it produces
-		// both land here for the same objective; only log when the head changes.
-		const bool changed = (V_strcasecmp(m_activeBoundary, targetname) != 0);
-		V_strncpy(m_activeBoundary, targetname, sizeof(m_activeBoundary));
-
-		if (changed)
-		{
-			smutils->LogMessage(myself, "[NMRiH] active objective boundary \"%s\" (ObjectiveBegin via %s)", targetname, via);
-		}
-	}
-	else if (V_strcasecmp(inputName, "ObjectiveEnd") == 0)
-	{
-		// The old boundary ends before the next one begins; only clear when it is
-		// still the recorded head so a late End can not wipe a newer Begin.
-		if (V_strcasecmp(m_activeBoundary, targetname) == 0)
-		{
-			m_activeBoundary[0] = '\0';
-			smutils->LogMessage(myself, "[NMRiH] objective boundary \"%s\" ended (via %s)", targetname, via);
-		}
+		smutils->LogMessage(myself, "[NMRiH] active objective boundary \"%s\" (via support plugin)", name);
 	}
 }
 
-void CNMRiHMod::InstallBoundaryInputHook()
+void CNMRiHMod::SMAPI_ClearActiveObjectiveBoundary(const char* name)
 {
-	if (s_acceptInputHookDone)
+	if (m_activeBoundary[0] == '\0')
 	{
 		return;
 	}
 
-	const int idx = UtilHelpers::FindEntityByClassname(-1, "nmrih_objective_boundary");
-
-	if (idx == INVALID_EHANDLE_INDEX)
-	{
-		// No boundary spawned yet: retry on the next update.
-		return;
-	}
-
-	CBaseEntity* boundary = gamehelpers->ReferenceToEntity(idx);
-
-	if (boundary == nullptr)
+	// Only clear when the ended boundary is still the recorded head so a late
+	// End can not wipe a newer Begin.
+	if (name != nullptr && name[0] != '\0' && V_strcasecmp(m_activeBoundary, name) != 0)
 	{
 		return;
 	}
 
-	void** vtable = *reinterpret_cast<void***>(boundary);
-	const int slotIndex = UtilHelpers::gamedata::GetVTableSlot("AcceptInput");
-
-	if (vtable == nullptr || slotIndex < 0 || slotIndex >= 1024 || vtable[slotIndex] == nullptr)
-	{
-		s_acceptInputHookDone = true;
-		smutils->LogError(myself, "[NMRiH] AcceptInput gamedata vtable slot unavailable; boundary input hook disabled.");
-		return;
-	}
-
-	void* fn = vtable[slotIndex];
-	unsigned long oldprotect = 0;
-
-	if (!NMRiHMakeWritable(&vtable[slotIndex], sizeof(void*), oldprotect))
-	{
-		s_acceptInputHookDone = true;
-		smutils->LogError(myself, "[NMRiH] Could not make the boundary vtable writable; boundary input hook disabled.");
-		return;
-	}
-
-	s_origAcceptInput = reinterpret_cast<AcceptInputFn>(fn);
-	vtable[slotIndex] = reinterpret_cast<void*>(&HookedBoundaryAcceptInput);
-	NMRiHRestoreProtection(&vtable[slotIndex], sizeof(void*), oldprotect);
-	s_acceptInputHookDone = true;
-
-	smutils->LogMessage(myself, "[NMRiH] boundary AcceptInput hooked (entity #%i vtable %p, slot%d %p -> %p).",
-		idx, vtable, slotIndex, fn, reinterpret_cast<void*>(&HookedBoundaryAcceptInput));
+	smutils->LogMessage(myself, "[NMRiH] objective boundary \"%s\" ended (via support plugin)", m_activeBoundary);
+	m_activeBoundary[0] = '\0';
 }
 
 // ---------------------------------------------------------------------------

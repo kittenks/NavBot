@@ -82,3 +82,4 @@ methodmap NavBotModInterface
 
 #include "mods/modhelpers.inc"
 #include "mods/zps.inc"
+#include "mods/nmrih.inc"

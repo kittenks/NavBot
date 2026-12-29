@@ -1651,7 +1651,8 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 	// returns as soon as a zombie is within engage range, which on a horde map is
 	// essentially every tick - so keeping the re-pin down there starved it and the
 	// table index stayed on the previous objective even after the game announced the
-	// next one via ObjectiveBegin (observed by the AcceptInput vtable hook). All of
+	// next one via the boundary's OnObjectiveBegin output (published to the
+	// extension by the support plugin through the NavBotNMRIHModInterface native). All of
 	// this only moves m_objindex when the active name maps to a different slot (and
 	// the two resets are one-shot transitions), so running it ahead of combat is safe.
 	if (mod->GetGameMode() == CNMRiHMod::NMRiHGamemodes::GAMEMODE_OBJECTIVE)
@@ -1702,9 +1703,9 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 			}
 
 			// The game activates objective boundaries in its own order (nmo_suzhou runs
-			// objective03 before objective02) and announces each one by sending the
-			// ObjectiveBegin input to the boundary entity, which the extension observes
-			// through its own AcceptInput vtable hook (GetActiveBoundaryName). Follow it:
+			// objective03 before objective02) and announces each one through the
+			// boundary's OnObjectiveBegin output, which the support plugin publishes
+			// to the extension (GetActiveBoundaryName). Follow it:
 			// the ObjectiveComplete input only counts on the boundary the game is actually
 			// waiting for, and guessing from the offline table order left the chain stuck
 			// until the 30s timeout.
@@ -2223,8 +2224,9 @@ CON_COMMAND(sm_navbot_nmrih_objstatus, "Prints the NMRiH objective chain status 
 	const int total = table != nullptr ? static_cast<int>(table->Size()) : 0;
 
 	// Chain state tracked directly from the game: objective_complete counter, last
-	// completed objective name, boundary that received ObjectiveBegin (AcceptInput
-	// vtable hook) and the extraction events. No plugin convar bridges are read.
+	// completed objective name, the active boundary published by the support plugin
+	// through the NavBotNMRIHModInterface native (outputs only, no convar read) and
+	// the extraction events.
 	const int done = mod->GetObjectiveDoneCount();
 	const char* lastname = mod->GetLastCompletedObjectiveName();
 	const char* active = mod->GetActiveBoundaryName();
