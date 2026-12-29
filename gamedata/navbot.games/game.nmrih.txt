@@ -25,16 +25,21 @@
 		}
 		"Offsets"
 		{
-			/* CBasePlayer::PhysicsSimulate, verified against CNMRiH_Player vtable
-			 * (function references 'CBasePlayer::PhysicsSimulate', 1689 bytes). */
+			/* CBaseEntity::PhysicsSimulate vtable slot. Windows verified against
+			 * server.dll; Linux/Linux64 verified against server_srv.so symbols
+			 * (_ZTV11CBaseEntity / _ZTV13CNMRiH_Player, slot 113). */
 			"PhysicsSimulate"
 			{
 				"windows"	"112"
+				"windows64"	"112"
+				"linux"		"113"
+				"linux64"	"113"
 			}
 
-			/* Vtable SLOT INDICES (not byte offsets) for NMRiH Windows/Linux.
-			 * Mirrors SourceMod's community gamedata (sdkhooks.games/game.nmrih.txt
-			 * and sdktools.games/game.nmrih.txt); navbot.games takes precedence in
+			/* Vtable SLOT INDICES (not byte offsets) for NMRiH Windows/Windows64/
+			 * Linux/Linux64, verified against the four server binaries and
+			 * SourceMod's community gamedata (sdkhooks.games/game.nmrih.txt and
+			 * sdktools.games/game.nmrih.txt). navbot.games takes precedence in
 			 * UtilHelpers::gamedata::GetVTableSlot. Keeping these in gamedata avoids
 			 * hardcoded platform-specific slots in C++ that crash on other builds. */
 			"Spawn"	/* CNMRiH_Player::Spawn */

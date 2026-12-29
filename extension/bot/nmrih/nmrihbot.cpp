@@ -11,6 +11,14 @@
 #include <bot/interfaces/path/meshnavigator.h>
 #include "nmrihbot.h"
 
+// MSVC x86 uses __thiscall (this in ECX); all other targets (Linux x86/x64,
+// Windows x64) pass the explicit void* first argument via the platform ABI.
+#if defined(_WIN32) && !defined(_WIN64)
+#define NMRIH_THISCALL __thiscall
+#else
+#define NMRIH_THISCALL
+#endif
+
 // --- Direct engine spawn support ------------------------------------------------
 // A dedicated NMRiH server never starts a round with only fake clients connected, so
 // nothing ever calls the player Spawn and every bot stays a bodiless spectator. The
@@ -346,7 +354,7 @@ bool CNMRiHBot::ForceSpawnNow()
 
 	void* fn = vtable[slot];
 
-	using SpawnFn = void(__thiscall*)(void*);
+	using SpawnFn = void(NMRIH_THISCALL*)(void*);
 	reinterpret_cast<SpawnFn>(fn)(entity);
 
 	if (!IsAlive())
@@ -570,7 +578,7 @@ bool CNMRiHBot::ActivateWeapon(CBaseEntity* weapon)
 	static ConVar switchSlot("sm_navbot_nmrih_weaponswitch_slot", "-1", FCVAR_GAMEDLL,
 		"NMRiH CBaseCombatCharacter::Weapon_Switch vtable slot override (-1 = gamedata).");
 	int slot = NMRiHVTableSlot("Weapon_Switch", switchSlot.GetInt());
-	using WeaponSwitchFn = bool (__thiscall *)(void *, CBaseEntity *, int);
+	using WeaponSwitchFn = bool (NMRIH_THISCALL *)(void *, CBaseEntity *, int);
 	const bool switched = (vt != nullptr && slot >= 0 && slot < 1024 && vt[slot] != nullptr)
 		&& reinterpret_cast<WeaponSwitchFn>(vt[slot])(GetEntity(), weapon, 0);
 
@@ -677,7 +685,7 @@ void CNMRiHBot::EnsureArmed()
 	static ConVar giveSlot("sm_navbot_nmrih_givenameditem_slot", "-1", FCVAR_GAMEDLL,
 		"NMRiH CBasePlayer::GiveNamedItem vtable slot override (-1 = gamedata).");
 	int slot = NMRiHVTableSlot("GiveNamedItem", giveSlot.GetInt());
-	using GiveNamedItemFn = CBaseEntity * (__thiscall *)(void *, const char *, int);
+	using GiveNamedItemFn = CBaseEntity * (NMRIH_THISCALL *)(void *, const char *, int);
 	void **vt = *reinterpret_cast<void ***>(GetEntity());
 	if (slot < 0 || slot >= 1024 || vt == nullptr || vt[slot] == nullptr)
 	{
@@ -909,7 +917,7 @@ bool CNMRiHBot::ForcePlayerWeld(CBaseEntity* trig, CBaseEntity* weapon)
 		"NMRiH CNMRiH_Trigger_ProgressWeapon::StartUsing vtable slot override (-1 = gamedata).");
 	int slot = NMRiHVTableSlot("StartUsing", startUsingSlot.GetInt(), "Use");
 
-	using StartUsingFn = int(__thiscall*)(void*, void*, void*, int, float);
+	using StartUsingFn = int(NMRIH_THISCALL*)(void*, void*, void*, int, float);
 	if (vt == nullptr || slot < 0 || slot >= 1024 || vt[slot] == nullptr)
 	{
 		return false;
@@ -1057,7 +1065,7 @@ void CNMRiHBot::EnsureToolGranted(const char* toolclass)
 	static ConVar toolGrantSlot("sm_navbot_nmrih_toolgrantslot", "-1", FCVAR_GAMEDLL | FCVAR_CHEAT,
 		"NMRiH CBasePlayer::GiveNamedItem vtable slot override (tool grant path, -1 = gamedata).");
 	int slot = NMRiHVTableSlot("GiveNamedItem", toolGrantSlot.GetInt());
-	using GiveNamedItemFn = CBaseEntity * (__thiscall *)(void *, const char *, int);
+	using GiveNamedItemFn = CBaseEntity * (NMRIH_THISCALL *)(void *, const char *, int);
 	void **vt = *reinterpret_cast<void ***>(GetEntity());
 	if (slot < 0 || slot >= 1024 || vt == nullptr || vt[slot] == nullptr)
 	{
@@ -1406,6 +1414,7 @@ namespace
 	}
 }
 
+#if defined(_WIN32) && !defined(_WIN64)
 CON_COMMAND(sm_navbot_dbg_pickup, "Read-only probe of the internal pickup gates. Usage: sm_navbot_dbg_pickup <targetname> [actor entity index]")
 {
 	if (args.ArgC() < 2)
@@ -1430,8 +1439,8 @@ CON_COMMAND(sm_navbot_dbg_pickup, "Read-only probe of the internal pickup gates.
 	//   GATE_A (already holding)   0x101e3660
 	//   GATE_B (claimed by player) 0x101e36d0
 	//   CanPickupObject            0x102006a0
-	typedef CBaseEntity* (__thiscall* GateA_t)(CBaseEntity*);
-	typedef unsigned char (__thiscall* GateB_t)(CBaseEntity*);
+	typedef CBaseEntity* (NMRIH_THISCALL* GateA_t)(CBaseEntity*);
+	typedef unsigned char (NMRIH_THISCALL* GateB_t)(CBaseEntity*);
 	typedef int (__cdecl* CanPickup_t)(CBaseEntity*, float, float);
 
 	const GateA_t gateA = reinterpret_cast<GateA_t>(gbase + 0x1e3660);
@@ -1534,7 +1543,7 @@ CON_COMMAND(sm_navbot_dbg_pickup, "Read-only probe of the internal pickup gates.
 			void** vt = *reinterpret_cast<void***>(damageInfo);
 			if (slot >= 0 && slot < 1024 && vt != nullptr && vt[slot] != nullptr)
 			{
-				typedef unsigned char (__thiscall* Fn_t)(void*);
+				typedef unsigned char (NMRIH_THISCALL* Fn_t)(void*);
 				const unsigned char v = reinterpret_cast<Fn_t>(vt[slot])(damageInfo);
 				Msg("  REAL_PICKUP [+0x1e4] vfunc4c=0x%02x -> %s\n", v,
 					(v & 4u) != 0 ? "REJECT (bit2 set)" : "ok");
@@ -1559,9 +1568,12 @@ CON_COMMAND(sm_navbot_dbg_pickup, "Read-only probe of the internal pickup gates.
 
 	Msg("[NMRiH] probe matched %i entity(ies).\n", matched);
 }
-
-
-
+#else
+CON_COMMAND(sm_navbot_dbg_pickup, "Read-only probe of the internal pickup gates (Windows x86 only)")
+{
+	Msg("[NMRiH] sm_navbot_dbg_pickup is only available on Windows x86.\n");
+}
+#endif
 
 // --- Sensor diagnostics ---------------------------------------------------------
 // Read only probe used to find out why a bot does or does not treat a zombie as a

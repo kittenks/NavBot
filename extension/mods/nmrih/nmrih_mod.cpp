@@ -10,6 +10,60 @@
 #include <util/sdkcalls.h>
 #include <sdkports/sdk_entityoutput.h>
 #include <algorithm>
+#include <cstdint>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
+
+// MSVC x86 passes `this` in ECX (__thiscall / __fastcall hook entry).
+// Linux x86/x64 and Windows x64 pass the explicit void* first argument via
+// their native C++ ABI, so no calling-convention keyword is used there.
+#if defined(_WIN32) && !defined(_WIN64)
+#define NMRIH_WIN32_X86 1
+#define NMRIH_THISCALL __thiscall
+#else
+#define NMRIH_THISCALL
+#endif
+
+// Temporarily make a code/vtable region writable across platforms.
+static bool NMRiHMakeWritable(void* addr, size_t len, unsigned long& oldprotect)
+{
+#ifdef _WIN32
+	DWORD old = 0;
+	if (!VirtualProtect(addr, len, PAGE_EXECUTE_READWRITE, &old))
+	{
+		return false;
+	}
+	oldprotect = old;
+	return true;
+#else
+	oldprotect = PROT_READ | PROT_WRITE | PROT_EXEC;
+	const long pageSize = sysconf(_SC_PAGESIZE);
+	const uintptr_t page = reinterpret_cast<uintptr_t>(addr) & ~(static_cast<uintptr_t>(pageSize) - 1);
+	const size_t span = (reinterpret_cast<uintptr_t>(addr) + len) - page;
+	return mprotect(reinterpret_cast<void*>(page), span, PROT_READ | PROT_WRITE | PROT_EXEC) == 0;
+#endif
+}
+
+static void NMRiHRestoreProtection(void* addr, size_t len, unsigned long oldprotect)
+{
+#ifdef _WIN32
+	DWORD old = 0;
+	VirtualProtect(addr, len, static_cast<DWORD>(oldprotect), &old);
+#else
+	(void)oldprotect;
+	// NMRiH vtables live in .data.rel.ro, which is read-only after relocation.
+	const long pageSize = sysconf(_SC_PAGESIZE);
+	const uintptr_t page = reinterpret_cast<uintptr_t>(addr) & ~(static_cast<uintptr_t>(pageSize) - 1);
+	const size_t span = (reinterpret_cast<uintptr_t>(addr) + len) - page;
+	mprotect(reinterpret_cast<void*>(page), span, PROT_READ);
+	__builtin___clear_cache(static_cast<char*>(addr), static_cast<char*>(addr) + len);
+#endif
+}
 
 // Controls the forced spawn of bots that have no body. Default on: without it nothing
 // spawns a fake client on a server that has no human player connected.
@@ -561,12 +615,12 @@ void CNMRiHMod::ResetObjectiveChain()
 // without hooking engine code or reading any sm_nmsr_obj_* convar.
 // ---------------------------------------------------------------------------
 
-using AcceptInputFn = bool(__thiscall*)(void* pThis, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID);
+using AcceptInputFn = bool(NMRIH_THISCALL*)(void* pThis, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID);
 
 static AcceptInputFn s_origAcceptInput = nullptr;
 static bool s_acceptInputHookDone = false;
 
-static bool __fastcall HookedBoundaryAcceptInput(void* pThis, void* /*edxUnused*/, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID)
+static bool BoundaryAcceptInputCore(void* pThis, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID)
 {
 	if (pThis != nullptr && szInputName != nullptr &&
 		(V_strcasecmp(szInputName, "ObjectiveBegin") == 0 || V_strcasecmp(szInputName, "ObjectiveEnd") == 0))
@@ -587,6 +641,21 @@ static bool __fastcall HookedBoundaryAcceptInput(void* pThis, void* /*edxUnused*
 
 	return false;
 }
+
+#if defined(NMRIH_WIN32_X86)
+// MSVC x86 __thiscall slot: ECX = pThis, first stack arg = szInputName.
+// __fastcall with a dummy EDX parameter leaves the stack arguments in place.
+static bool __fastcall HookedBoundaryAcceptInput(void* pThis, void* /*edxUnused*/, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID)
+{
+	return BoundaryAcceptInputCore(pThis, szInputName, pActivator, pCaller, value, outputID);
+}
+#else
+// Linux x86/x64 and Windows x64: explicit pThis is the first ABI argument.
+static bool HookedBoundaryAcceptInput(void* pThis, const char* szInputName, CBaseEntity* pActivator, CBaseEntity* pCaller, variant_t value, int outputID)
+{
+	return BoundaryAcceptInputCore(pThis, szInputName, pActivator, pCaller, value, outputID);
+}
+#endif
 
 void CNMRiHMod::NotifyBoundaryInput(const char* inputName, CBaseEntity* boundary, const char* source)
 {
@@ -666,9 +735,9 @@ void CNMRiHMod::InstallBoundaryInputHook()
 	}
 
 	void* fn = vtable[slotIndex];
-	DWORD oldprotect = 0;
+	unsigned long oldprotect = 0;
 
-	if (!VirtualProtect(&vtable[slotIndex], sizeof(void*), PAGE_EXECUTE_READWRITE, &oldprotect))
+	if (!NMRiHMakeWritable(&vtable[slotIndex], sizeof(void*), oldprotect))
 	{
 		s_acceptInputHookDone = true;
 		smutils->LogError(myself, "[NMRiH] Could not make the boundary vtable writable; boundary input hook disabled.");
@@ -677,7 +746,7 @@ void CNMRiHMod::InstallBoundaryInputHook()
 
 	s_origAcceptInput = reinterpret_cast<AcceptInputFn>(fn);
 	vtable[slotIndex] = reinterpret_cast<void*>(&HookedBoundaryAcceptInput);
-	VirtualProtect(&vtable[slotIndex], sizeof(void*), oldprotect, &oldprotect);
+	NMRiHRestoreProtection(&vtable[slotIndex], sizeof(void*), oldprotect);
 	s_acceptInputHookDone = true;
 
 	smutils->LogMessage(myself, "[NMRiH] boundary AcceptInput hooked (entity #%i vtable %p, slot%d %p -> %p).",
@@ -685,7 +754,12 @@ void CNMRiHMod::InstallBoundaryInputHook()
 }
 
 // ---------------------------------------------------------------------------
-// CBaseEntityOutput::FireOutput detour
+// CBaseEntityOutput::FireOutput detour (MSVC x86 only)
+//
+// The naked detour relies on MSVC's __thiscall stack layout and x86 inline
+// assembly (five stack dwords for variant_t). On other platforms objective
+// outputs are observed through the AcceptInput vtable hook and SourceMod's
+// HookEntityOutput; the stub below disables this detour safely.
 //
 // The AcceptInput vtable patch above needs a live boundary instance, but the
 // round-start burst of ObjectiveBegin inputs fires before any vtable can be
@@ -702,9 +776,12 @@ void CNMRiHMod::InstallBoundaryInputHook()
 // attempt so an overwrite heals on the next call.
 // ---------------------------------------------------------------------------
 
+static bool s_fireOutputHookDone = false;
+
+#if defined(NMRIH_WIN32_X86)
+
 static void* s_fireOutputTrampoline = nullptr;
 static unsigned char* s_fireOutputFn = nullptr;
-static bool s_fireOutputHookDone = false;
 
 static const unsigned char kFireOutputPristine[17] = {
 	0x55, 0x8B, 0xEC, 0x81, 0xEC, 0x40, 0x01, 0x00, 0x00,
@@ -982,6 +1059,22 @@ void CNMRiHMod::InstallObjectiveOutputHook()
 		reinterpret_cast<void*>(fn), tramp,
 		chainedToSm ? "chained to SourceMod output detour" : "direct");
 }
+
+#else
+
+void CNMRiHMod::InstallObjectiveOutputHook()
+{
+	// The x86 MSVC naked FireOutput detour is unavailable on this platform.
+	// ObjectiveBegin / ObjectiveEnd are still observed via the AcceptInput
+	// vtable hook and SourceMod's HookEntityOutput callbacks.
+	if (!s_fireOutputHookDone)
+	{
+		s_fireOutputHookDone = true;
+		smutils->LogMessage(myself, "[NMRiH] x86-only FireOutput detour disabled on this platform; using AcceptInput and SourceMod output hooks.");
+	}
+}
+
+#endif
 
 // ---------------------------------------------------------------------------
 // CNMRiHObjectiveTable : offline generated per map objective table

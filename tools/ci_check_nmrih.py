@@ -60,11 +60,13 @@ def check_gamedata():
         errors.append("gamedata/navbot.games/game.nmrih.txt: unbalanced braces")
 
     required = {
-        "Spawn": {"windows": "24", "linux": "25"},
-        "Weapon_Switch": {"windows": "275", "linux": "276"},
-        "GiveNamedItem": {"windows": "424", "linux": "425"},
-        "AcceptInput": {"windows": "38", "linux": "39"},
-        "StartUsing": {"windows": "104", "linux": "105"},
+        "PhysicsSimulate": {"windows": "112", "windows64": "112", "linux": "113", "linux64": "113"},
+        "Spawn": {"windows": "24", "windows64": "24", "linux": "25", "linux64": "25"},
+        "Weapon_Switch": {"windows": "275", "windows64": "275", "linux": "276", "linux64": "276"},
+        "GiveNamedItem": {"windows": "424", "windows64": "424", "linux": "425", "linux64": "425"},
+        "AcceptInput": {"windows": "38", "windows64": "38", "linux": "39", "linux64": "39"},
+        "StartUsing": {"windows": "104", "windows64": "104", "linux": "105", "linux64": "105"},
+        "PickupCheck": {"windows": "19", "windows64": "19"},
     }
     for key, platforms in required.items():
         m = re.search(r'"%s"\s*\{([^}]*)\}' % re.escape(key), clean)

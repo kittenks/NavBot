@@ -44,14 +44,24 @@ The extension needs a small set of virtual function slots to spawn fake clients,
 grant and switch weapons, and observe objective boundary inputs. **All slot
 indices live in gamedata**, never as hardcoded numbers in C++:
 
-| Gamedata key | Function | Windows | Linux |
-| --- | --- | ---: | ---: |
-| `Spawn` | `CNMRiH_Player::Spawn` | 24 | 25 |
-| `Weapon_Switch` | `CBaseCombatCharacter::Weapon_Switch` | 275 | 276 |
-| `GiveNamedItem` | `CBasePlayer::GiveNamedItem` | 424 | 425 |
-| `AcceptInput` | `CBaseEntity::AcceptInput` | 38 | 39 |
-| `StartUsing` | `CNMRiH_Trigger_ProgressWeapon::StartUsing` (`Use`) | 104 | 105 |
-| `PickupCheck` | Diagnostic vfunc at `+0x4c` (Windows only) | 19 | - |
+All values were verified against the four NMRiH server binaries
+(`server.dll`, `x64/server.dll`, `server_srv.so`, `linux64/server_srv.so`)
+and SourceMod's community gamedata:
+
+| Gamedata key | Function | Windows | Windows64 | Linux | Linux64 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PhysicsSimulate` | `CBasePlayer::PhysicsSimulate` | 112 | 112 | 113 | 113 |
+| `Spawn` | `CNMRiH_Player::Spawn` | 24 | 24 | 25 | 25 |
+| `Weapon_Switch` | `CBaseCombatCharacter::Weapon_Switch` | 275 | 275 | 276 | 276 |
+| `GiveNamedItem` | `CBasePlayer::GiveNamedItem` | 424 | 424 | 425 | 425 |
+| `AcceptInput` | `CBaseEntity::AcceptInput` | 38 | 38 | 39 | 39 |
+| `StartUsing` | `CNMRiH_Trigger_ProgressWeapon::StartUsing` (`Use`) | 104 | 104 | 105 | 105 |
+| `PickupCheck` | Diagnostic vfunc at `+0x4c` (Windows only) | 19 | 19 | - | - |
+
+Windows x86 uses an MSVC `__thiscall` ABI and an x86-only naked `FireOutput`
+detour; on Linux, Windows64, and other architectures the extension uses the
+native C++ ABI, `mprotect`-based vtable patching, and SourceMod's
+`HookEntityOutput` / `AcceptInput` hooks instead.
 
 `navbot.games/game.nmrih.txt` is checked first, then SourceMod's
 `sdkhooks.games/game.nmrih.txt` and `sdktools.games/game.nmrih.txt`.
