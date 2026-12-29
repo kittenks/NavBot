@@ -11,6 +11,7 @@
 #include <sdkports/sdk_entityoutput.h>
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -1178,7 +1179,7 @@ bool CNMRiHObjectiveTable::LoadForMap(const char* mapname)
 		{
 			float x, y, z;
 
-			if (sscanf_s(goal, "%f %f %f", &x, &y, &z) == 3)
+			if (std::sscanf(goal, "%f %f %f", &x, &y, &z) == 3)
 			{
 				entry.goal.Init(x, y, z);
 				entry.hasgoal = true;
