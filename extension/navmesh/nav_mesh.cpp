@@ -5200,6 +5200,8 @@ CON_COMMAND_F(sm_navbot_nav_check, "Reports the disconnected islands of the load
 
 CON_COMMAND_F(sm_navbot_nav_repair, "Bridges every disconnected nav mesh island into one by linking the closest area pair. Usage: sm_navbot_nav_repair <maxgap> <maxdz>", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (!TheNavMesh->IsLoaded())
 	{
 		Msg("[NavRepair] no nav mesh is loaded. \n");
@@ -5450,6 +5452,8 @@ namespace NavConnectivity
 
 CON_COMMAND_F(sm_navbot_nav_path, "Tests whether the bots can path between two points. Usage: sm_navbot_nav_path <x1> <y1> <z1> <x2> <y2> <z2>", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (!TheNavMesh->IsLoaded())
 	{
 		Msg("[NavPath] no nav mesh is loaded. \n");
@@ -5470,6 +5474,8 @@ CON_COMMAND_F(sm_navbot_nav_path, "Tests whether the bots can path between two p
 
 CON_COMMAND_F(sm_navbot_nav_pathobj, "Tests pathing from the bots position to the first objective target. Usage: sm_navbot_nav_pathobj <x1> <y1> <z1> <x2> <y2> <z2> [count]", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (!TheNavMesh->IsLoaded())
 	{
 		Msg("[NavPath] no nav mesh is loaded. \n");
@@ -5496,6 +5502,8 @@ CON_COMMAND_F(sm_navbot_nav_pathobj, "Tests pathing from the bots position to th
 //--------------------------------------------------------------------------------------------------------
 CON_COMMAND_F(sm_navbot_nav_probe, "Reports point contents, ground trace and nearest nav area at a position. Usage: sm_navbot_nav_probe <x> <y> <z>", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (args.ArgC() < 4)
 	{
 		Msg("[NavProbe] usage: sm_navbot_nav_probe <x> <y> <z> \n");
@@ -5551,6 +5559,8 @@ CON_COMMAND_F(sm_navbot_nav_probe, "Reports point contents, ground trace and nea
 
 CON_COMMAND_F(sm_navbot_nav_trace, "Traces a player hull between two points and reports the obstruction. Usage: sm_navbot_nav_trace <x1> <y1> <z1> <x2> <y2> <z2>", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (args.ArgC() < 7)
 	{
 		Msg("[NavTrace] usage: sm_navbot_nav_trace <x1> <y1> <z1> <x2> <y2> <z2> \n");
@@ -5652,6 +5662,8 @@ namespace NavConnectivity
 
 CON_COMMAND_F(sm_navbot_nav_audit, "Walks the A* path between two points and hull tests every segment. Usage: sm_navbot_nav_audit <x1> <y1> <z1> <x2> <y2> <z2>", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if ( args.ArgC() < 7 )
 	{
 		Msg("[NavAudit] usage: sm_navbot_nav_audit <x1> <y1> <z1> <x2> <y2> <z2> \n");
@@ -5800,6 +5812,8 @@ static void NavCollectIslandGaps(const std::vector<CNavArea*>& areas, const std:
 
 CON_COMMAND_F(sm_navbot_nav_gaps, "Lists inter-island nav gaps with standing/crouch hull verdicts. Usage: sm_navbot_nav_gaps [maxgap=384] [maxdz=128] [limit=16]", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (!TheNavMesh->IsLoaded())
 	{
 		Msg("[NavGaps] no nav mesh is loaded. \n");
@@ -5869,6 +5883,8 @@ CON_COMMAND_F(sm_navbot_nav_gaps, "Lists inter-island nav gaps with standing/cro
 
 CON_COMMAND_F(sm_navbot_nav_bridge, "Bridges each island across its closest hull-tested PASSABLE gap (skips closed doors/walls). Usage: sm_navbot_nav_bridge [maxgap=384] [maxdz=128] [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (!TheNavMesh->IsLoaded())
 	{
 		Msg("[NavBridge] no nav mesh is loaded. \n");
@@ -6115,6 +6131,8 @@ static void NavConnectivity_DisconnectFromMesh( CNavArea* target )
 
 CON_COMMAND_F(sm_navbot_nav_delete, "Deletes nav areas by id. Usage: sm_navbot_nav_delete <id> [id2] ... [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if ( args.ArgC() < 2 )
 	{
 		Msg("[NavDelete] usage: sm_navbot_nav_delete <id> [id2] ... [save] \n");
@@ -6176,6 +6194,8 @@ CON_COMMAND_F(sm_navbot_nav_delete, "Deletes nav areas by id. Usage: sm_navbot_n
 
 CON_COMMAND_F(sm_navbot_nav_unlink, "Removes the connection between two nav areas (both ways). Usage: sm_navbot_nav_unlink <idA> <idB> [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if ( args.ArgC() < 3 )
 	{
 		Msg("[NavUnlink] usage: sm_navbot_nav_unlink <idA> <idB> [save] \n");
@@ -6253,6 +6273,8 @@ public:
 
 CON_COMMAND_F(sm_navbot_nav_hullscan, "Tests every nav area for standing room. Usage: sm_navbot_nav_hullscan [remove] [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	bool remove = false;
 	bool markAvoid = false;
 	bool save = false;
@@ -6403,6 +6425,8 @@ CON_COMMAND_F(sm_navbot_nav_save, "Saves the current nav mesh to disk.", FCVAR_G
 
 CON_COMMAND_F(sm_navbot_nav_area_info, "Prints details about a nav area. Usage: sm_navbot_nav_area_info <id>", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
+	DECLARE_COMMAND_ARGS;
+
 	if ( args.ArgC() < 2 )
 	{
 		Msg("[NavAreaInfo] usage: sm_navbot_nav_area_info <id> \n");

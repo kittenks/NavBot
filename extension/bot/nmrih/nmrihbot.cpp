@@ -2,6 +2,7 @@
 #include <extension.h>
 #include <manager.h>
 #include <mods/nmrih/nmrih_mod.h>
+#include <util/commandargs_episode1.h>
 #include <util/entprops.h>
 #include <util/helpers.h>
 #include <util/sdkcalls.h>
@@ -207,6 +208,8 @@ CON_COMMAND(sm_navbot_nmrih_joingame, "Sends the NMRiH join command to every bot
 // be identified.
 CON_COMMAND(sm_navbot_nmrih_fireclass, "Fires an input on every entity whose classname contains the given substring. Usage: sm_navbot_nmrih_fireclass <classname substring> <input> [activator]")
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (args.ArgC() < 3)
 	{
 		Msg("[NMRiH] usage: sm_navbot_nmrih_fireclass <classname substring> <input> [activator entity index] \n");
@@ -1332,6 +1335,8 @@ CON_COMMAND(sm_navbot_nmrih_use_all, "Fires the use input on the nearest interac
 // does with its own objective interactions.
 CON_COMMAND(sm_navbot_nmrih_fire, "Fires Use/Trigger/Touch on every entity with the given targetname. Usage: sm_navbot_nmrih_fire <targetname> [use|trigger|touch|all] [botindex]")
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (args.ArgC() < 2)
 	{
 		Msg("[NMRiH] usage: sm_navbot_nmrih_fire <targetname> [use|trigger|touch|all] [botindex] \n");
@@ -1417,6 +1422,8 @@ namespace
 #if defined(_WIN32) && !defined(_WIN64)
 CON_COMMAND(sm_navbot_dbg_pickup, "Read-only probe of the internal pickup gates. Usage: sm_navbot_dbg_pickup <targetname> [actor entity index]")
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (args.ArgC() < 2)
 	{
 		Msg("[NMRiH] usage: sm_navbot_dbg_pickup <targetname> [actor entity index]\n");
@@ -1598,13 +1605,23 @@ namespace
 
 		for (int i = 0; i < 5; i++)
 		{
-			CBaseEntity* ent = nullptr;
+			int entref = INVALID_EHANDLE_INDEX;
 
-			while ((ent = servertools->FindEntityByClassname(ent, zombieclasses[i])) != nullptr)
+			// UtilHelpers wraps the per-engine entity search: some SDK branches
+			// expose IServerTools::FindEntityByClassname and others iterate the
+			// global entity list instead.
+			while ((entref = UtilHelpers::FindEntityByClassname(entref, zombieclasses[i])) != INVALID_EHANDLE_INDEX)
 			{
 				if (printed >= 3)
 				{
 					return;
+				}
+
+				CBaseEntity* ent = UtilHelpers::GetEntity(entref);
+
+				if (ent == nullptr)
+				{
+					continue;
 				}
 
 				Vector center = UtilHelpers::getWorldSpaceCenter(ent);
@@ -1658,6 +1675,8 @@ CON_COMMAND(sm_navbot_nmrih_sensor_debug, "Print NMRiH bot sensor state against 
 
 CON_COMMAND(sm_navbot_dbg_weld, "Call the game's own StartUsing on a trigger_progress_weapon with a bot. Usage: sm_navbot_dbg_weld <targetname> [botindex]")
 {
+	DECLARE_COMMAND_ARGS;
+
 	if (args.ArgC() < 2)
 	{
 		Msg("[NMRiH] usage: sm_navbot_dbg_weld <targetname> [botindex]\n");
