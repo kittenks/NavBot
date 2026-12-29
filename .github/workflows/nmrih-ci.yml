@@ -159,7 +159,20 @@ jobs:
       - name: Build Extension
         shell: bash
         working-directory: navbot/build
-        run: ambuild
+        run: |
+          set -o pipefail
+          ambuild 2>&1 | tee build-linux.log
+
+      - name: Annotate Linux build errors
+        if: failure()
+        shell: bash
+        working-directory: navbot/build
+        run: |
+          if [ -f build-linux.log ]; then
+            grep -E 'error:|fatal error:|undefined reference' build-linux.log | head -30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
 
       - name: Upload NMRiH Linux Package
         uses: actions/upload-artifact@v7
