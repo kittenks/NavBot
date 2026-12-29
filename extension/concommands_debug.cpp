@@ -2228,7 +2228,7 @@ static void DumpStateField(CBaseEntity* entity, typedescription_t* td)
 
 	const char* name = td->externalName;
 	const char* base = reinterpret_cast<const char*>(entity);
-	const int offset = static_cast<int>(td->fieldOffset[0]);
+	const int offset = UtilHelpers::sdkcompat::GetTypeDescOffset(td);
 
 	switch (td->fieldType)
 	{

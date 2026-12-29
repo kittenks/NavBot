@@ -113,8 +113,8 @@ The package contains `addons/sourcemod/extensions/navbot.ext.2.sdk2013.dll`,
 ## CI
 
 - `.github/workflows/nmrih-ci.yml` validates the English-only requirement and
-  gamedata integrity, then builds the SDK 2013 x86 extension and uploads the
-  package as an artifact.
+  platform gamedata keys, then builds the SDK 2013 extension for Windows x86
+  and Linux x86/x86_64 and uploads the packages as artifacts.
 - `.github/workflows/build-action.yml` builds all supported engine targets on
   every push, including SDK 2013.
 
