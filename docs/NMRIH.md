@@ -58,10 +58,13 @@ and SourceMod's community gamedata:
 | `StartUsing` | `CNMRiH_Trigger_ProgressWeapon::StartUsing` (`Use`) | 104 | 104 | 105 | 105 |
 | `PickupCheck` | Diagnostic vfunc at `+0x4c` (Windows only) | 19 | 19 | - | - |
 
-Windows x86 uses an MSVC `__thiscall` ABI and an x86-only naked `FireOutput`
-detour; on Linux, Windows64, and other architectures the extension uses the
-native C++ ABI, `mprotect`-based vtable patching, and SourceMod's
-`HookEntityOutput` / `AcceptInput` hooks instead.
+Windows x86 uses an MSVC `__thiscall` ABI; Linux, Windows64, and other
+architectures use the native C++ ABI. The boundary `AcceptInput` observation
+patches a single vtable slot with `VirtualProtect` / `mprotect` using the
+gamedata slot index - no game code bytes are ever scanned or overwritten.
+Objective outputs are additionally observed through SourceMod's own
+`HookEntityOutput` callbacks (gamedata-driven, updated by the SM gamedata
+updater). After a game update, only the gamedata values need to be refreshed.
 
 `navbot.games/game.nmrih.txt` is checked first, then SourceMod's
 `sdkhooks.games/game.nmrih.txt` and `sdktools.games/game.nmrih.txt`.
@@ -69,16 +72,9 @@ native C++ ABI, `mprotect`-based vtable patching, and SourceMod's
 value is within `[0, 1024)`; if a key is missing or invalid, the call is
 **disabled safely** instead of indexing an unverified vtable entry. This avoids
 the crashes associated with platform-specific slots hardcoded in the binary.
-
-For emergency tuning, each call site accepts an optional ConVar override
-(default `-1` means "use gamedata"):
-
-- `sm_navbot_nmrih_spawn_slot`
-- `sm_navbot_nmrih_weaponswitch_slot`
-- `sm_navbot_nmrih_givenameditem_slot`
-- `sm_navbot_nmrih_toolgrantslot`
-- `sm_navbot_nmrih_startusing_slot`
-- `sm_navbot_nmrih_acceptinput_slot`
+There are no runtime ConVar overrides: gamedata is the single source of truth
+for every vtable slot, so a game update is fixed by updating the gamedata file
+alone.
 
 ## Victory Detection
 

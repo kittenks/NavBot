@@ -80,9 +80,6 @@ static ConVar nmrih_extract_time("sm_navbot_nmrih_extract_time", "80", FCVAR_GAM
 static ConVar nmrih_extract_radius("sm_navbot_nmrih_extract_radius", "256", FCVAR_GAMEDLL,
 	"NMRiH: radius around the extraction zone center treated as inside the extraction volume.");
 
-static ConVar nmrih_acceptinput_slot("sm_navbot_nmrih_acceptinput_slot", "-1", FCVAR_GAMEDLL,
-	"NMRiH CBaseEntity::AcceptInput vtable slot override (-1 = gamedata 'AcceptInput').");
-
 bool CNMRiHMod::IsAutoSpawnEnabled() const
 {
 	return nmrih_autospawn.GetBool();
@@ -165,7 +162,6 @@ void CNMRiHMod::FireGameEvent(IGameEvent* event)
 		if (m_gamemode == NMRiHGamemodes::GAMEMODE_OBJECTIVE)
 		{
 			InstallBoundaryInputHook();
-			InstallObjectiveOutputHook();
 		}
 
 		return;
@@ -237,12 +233,10 @@ void CNMRiHMod::Update()
 
 	// Patch the boundary AcceptInput vtable as soon as the map has spawned a
 	// boundary (one-time: the vtable lives in the game module and survives map
-	// changes within the same server process). InstallObjectiveOutputHook()
-	// re-verifies each call: if another detour overwrote our jump it re-chains.
+	// changes within the same server process).
 	if (m_gamemode == NMRiHGamemodes::GAMEMODE_OBJECTIVE)
 	{
 		InstallBoundaryInputHook();
-		InstallObjectiveOutputHook();
 	}
 
 	// NMRiH only spawns players when a real client starts a round, so a server running
@@ -326,12 +320,9 @@ void CNMRiHMod::OnMapStart()
 	// Earliest possible AcceptInput patch attempt: map entities (including the
 	// objective boundaries) are spawned before OnMapStart. If none is reachable
 	// yet, the nmrih_round_begin handler and Update() retry.
-	// The FireOutput detour needs no entity, so OnMapStart is already early
-	// enough to catch the round-start ObjectiveBegin burst.
 	if (m_gamemode == NMRiHGamemodes::GAMEMODE_OBJECTIVE)
 	{
 		InstallBoundaryInputHook();
-		InstallObjectiveOutputHook();
 	}
 
 	// NMRiH zombies may not be in the bot's PVS and the base trace filter skips
@@ -723,10 +714,7 @@ void CNMRiHMod::InstallBoundaryInputHook()
 	}
 
 	void** vtable = *reinterpret_cast<void***>(boundary);
-	int overrideSlot = nmrih_acceptinput_slot.GetInt();
-	int slotIndex = (overrideSlot >= 0 && overrideSlot < 1024)
-		? overrideSlot
-		: UtilHelpers::gamedata::GetVTableSlot("AcceptInput");
+	const int slotIndex = UtilHelpers::gamedata::GetVTableSlot("AcceptInput");
 
 	if (vtable == nullptr || slotIndex < 0 || slotIndex >= 1024 || vtable[slotIndex] == nullptr)
 	{
@@ -753,329 +741,6 @@ void CNMRiHMod::InstallBoundaryInputHook()
 	smutils->LogMessage(myself, "[NMRiH] boundary AcceptInput hooked (entity #%i vtable %p, slot%d %p -> %p).",
 		idx, vtable, slotIndex, fn, reinterpret_cast<void*>(&HookedBoundaryAcceptInput));
 }
-
-// ---------------------------------------------------------------------------
-// CBaseEntityOutput::FireOutput detour (MSVC x86 only)
-//
-// The naked detour relies on MSVC's __thiscall stack layout and x86 inline
-// assembly (five stack dwords for variant_t). On other platforms objective
-// outputs are observed through the AcceptInput vtable hook and SourceMod's
-// HookEntityOutput; the stub below disables this detour safely.
-//
-// The AcceptInput vtable patch above needs a live boundary instance, but the
-// round-start burst of ObjectiveBegin inputs fires before any vtable can be
-// patched (boundaries are (re)created during round init, and the game frame
-// Update() does not run until seconds later - observed twice). FireOutput is
-// resolved from the sdktools.games signature instead, which needs no entity
-// instance, so the hook installs at OnMapStart: before force-start, before the
-// burst. The boundary answers ObjectiveBegin by firing its OnObjectiveBegin
-// output; that output dispatch goes through FireOutput and is observed here.
-//
-// SourceMod already detours FireOutput for HookEntityOutput (the support
-// plugin's display convar). When that patch is present this hook chains into
-// it so those callbacks keep firing; the jump is re-verified on every install
-// attempt so an overwrite heals on the next call.
-// ---------------------------------------------------------------------------
-
-static bool s_fireOutputHookDone = false;
-
-#if defined(NMRIH_WIN32_X86)
-
-static void* s_fireOutputTrampoline = nullptr;
-static unsigned char* s_fireOutputFn = nullptr;
-
-static const unsigned char kFireOutputPristine[17] = {
-	0x55, 0x8B, 0xEC, 0x81, 0xEC, 0x40, 0x01, 0x00, 0x00,
-	0x53, 0x8B, 0x5D, 0x20, 0x8B, 0xC1, 0x56, 0x57
-};
-
-// SourceMod replaces the first 9 bytes (three complete instructions) with a
-// 5-byte JMP plus 4 NOPs; this is the untouched tail that follows.
-static const unsigned char kFireOutputPatchedTail[8] = {
-	0x53, 0x8B, 0x5D, 0x20, 0x8B, 0xC1, 0x56, 0x57
-};
-
-// Last-resort address lookup: scan the game module for either the pristine
-// prologue or SourceMod's patched form. Used when the gamedata signature was
-// resolved after SourceMod already patched the function (the scan then fails
-// and GetMemSig hands back NULL).
-static unsigned char* FindFireOutputInGameModule()
-{
-	HMODULE mod = GetModuleHandleA("server.dll");
-
-	if (mod == nullptr)
-	{
-		return nullptr;
-	}
-
-	auto* base = reinterpret_cast<unsigned char*>(mod);
-	auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-
-	if (dos->e_magic != IMAGE_DOS_SIGNATURE)
-	{
-		return nullptr;
-	}
-
-	auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-
-	if (nt->Signature != IMAGE_NT_SIGNATURE)
-	{
-		return nullptr;
-	}
-
-	const size_t size = nt->OptionalHeader.SizeOfImage;
-
-	for (size_t i = 0; i + sizeof(kFireOutputPristine) <= size; i++)
-	{
-		if (std::memcmp(base + i, kFireOutputPristine, sizeof(kFireOutputPristine)) == 0)
-		{
-			return base + i;
-		}
-	}
-
-	for (size_t i = 0; i + 9 + sizeof(kFireOutputPatchedTail) <= size; i++)
-	{
-		if (base[i] == 0xE9 &&
-			base[i + 5] == 0x90 && base[i + 6] == 0x90 &&
-			base[i + 7] == 0x90 && base[i + 8] == 0x90 &&
-			std::memcmp(base + i + 9, kFireOutputPatchedTail, sizeof(kFireOutputPatchedTail)) == 0)
-		{
-			return base + i;
-		}
-	}
-
-	return nullptr;
-}
-
-// Called (cdecl) from the naked detour on every entity output in the game, so
-// the classname pre-filter keeps the datamap walk off the hot path.
-static void __cdecl FireOutputNotifyHelper(void* self, CBaseEntity* pActivator, CBaseEntity* pCaller)
-{
-	CBaseEntity* entity = nullptr;
-
-	if (pCaller != nullptr)
-	{
-		const char* cls = gamehelpers->GetEntityClassname(pCaller);
-
-		if (cls != nullptr && V_strcasecmp(cls, "nmrih_objective_boundary") == 0)
-		{
-			entity = pCaller;
-		}
-	}
-
-	if (entity == nullptr && pActivator != nullptr)
-	{
-		const char* cls = gamehelpers->GetEntityClassname(pActivator);
-
-		if (cls != nullptr && V_strcasecmp(cls, "nmrih_objective_boundary") == 0)
-		{
-			entity = pActivator;
-		}
-	}
-
-	if (entity == nullptr)
-	{
-		return;
-	}
-
-	// Resolve which output field this CBaseEntityOutput instance is - the same
-	// walk SourceMod's FindOutputName does: owner entity + field offset == self.
-	const char* outputName = nullptr;
-	datamap_t* map = gamehelpers->GetDataMap(entity);
-
-	while (map != nullptr && outputName == nullptr)
-	{
-		for (int i = 0; i < map->dataNumFields; i++)
-		{
-			typedescription_t* td = &map->dataDesc[i];
-
-			if ((td->flags & FTYPEDESC_OUTPUT) == 0)
-			{
-				continue;
-			}
-
-			const auto* field = reinterpret_cast<const unsigned char*>(entity) + UtilHelpers::sdkcompat::GetTypeDescOffset(td);
-
-			if (field == reinterpret_cast<const unsigned char*>(self))
-			{
-				outputName = td->externalName;
-				break;
-			}
-		}
-
-		map = map->baseMap;
-	}
-
-	if (outputName == nullptr)
-	{
-		return;
-	}
-
-	CNMRiHMod* mod = CNMRiHMod::GetNMRiHMod();
-
-	if (mod == nullptr)
-	{
-		return;
-	}
-
-	if (V_strcasecmp(outputName, "OnObjectiveBegin") == 0)
-	{
-		mod->NotifyBoundaryInput("ObjectiveBegin", entity, "FireOutput");
-	}
-	else if (V_strcasecmp(outputName, "OnObjectiveEnd") == 0)
-	{
-		mod->NotifyBoundaryInput("ObjectiveEnd", entity, "FireOutput");
-	}
-}
-
-// x86 thiscall entry: ECX = CBaseEntityOutput*, the variant_t value arrives as
-// five stack dwords (MSVC splits the by-value struct that way - see SDKTools'
-// DETOUR_DECL_MEMBER8), then pActivator, pCaller and fDelay. Preserve the
-// registers the real prologue reads (ECX for `mov eax,ecx`), notify, then
-// continue into the trampoline with the stack exactly as on entry.
-void __declspec(naked) HookedFireOutput()
-{
-	__asm
-	{
-		push eax
-		push ecx
-		push edx
-
-		// pCaller: [esp0+0x1C]; 12 bytes pushed -> [esp+0x28]
-		mov eax, dword ptr [esp + 0x28]
-		push eax
-		// pActivator: [esp0+0x18]; 16 bytes pushed -> [esp+0x28]
-		mov eax, dword ptr [esp + 0x28]
-		push eax
-		// saved this: [esp0-8]; 20 bytes pushed -> [esp+12]
-		push dword ptr [esp + 12]
-		call FireOutputNotifyHelper
-		add esp, 12
-
-		pop edx
-		pop ecx
-		pop eax
-
-		jmp dword ptr [s_fireOutputTrampoline]
-	}
-}
-
-void CNMRiHMod::InstallObjectiveOutputHook()
-{
-	unsigned char* fn = nullptr;
-
-	// Primary: the official gamedata signature (resolved when this extension
-	// loaded the sdktools.games file). May be NULL if SourceMod had already
-	// patched FireOutput by then - the scan below covers that case.
-	SourceMod::IGameConfig* gamedata = extension->GetSDKToolsGameData();
-	void* sigAddr = nullptr;
-
-	if (gamedata != nullptr && gamedata->GetMemSig("FireOutput", &sigAddr) && sigAddr != nullptr)
-	{
-		auto* p = static_cast<unsigned char*>(sigAddr);
-
-		if (p[0] == 0x55 || p[0] == 0xE9)
-		{
-			fn = p;
-		}
-	}
-
-	if (fn == nullptr)
-	{
-		fn = FindFireOutputInGameModule();
-	}
-
-	if (fn == nullptr)
-	{
-		s_fireOutputHookDone = true;
-		smutils->LogError(myself, "[NMRiH] FireOutput address not found; objective output hook disabled.");
-		return;
-	}
-
-	// Already installed by us? Re-verify: SourceMod may have overwritten our
-	// jump after the fact; if so, re-chain below.
-	if (s_fireOutputHookDone && s_fireOutputFn == fn && fn[0] == 0xE9)
-	{
-		const int32_t rel = *reinterpret_cast<int32_t*>(fn + 1);
-
-		if (reinterpret_cast<intptr_t>(fn) + 5 + rel == reinterpret_cast<intptr_t>(&HookedFireOutput))
-		{
-			return;
-		}
-	}
-
-	void* tramp = VirtualAlloc(nullptr, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-
-	if (tramp == nullptr)
-	{
-		s_fireOutputHookDone = true;
-		smutils->LogError(myself, "[NMRiH] Could not allocate the FireOutput trampoline; objective output hook disabled.");
-		return;
-	}
-
-	bool chainedToSm = false;
-
-	if (fn[0] == 0xE9)
-	{
-		// SourceMod's output detour owns the prologue: chain into it so its
-		// HookEntityOutput callbacks (support plugin display) keep firing.
-		const int32_t rel = *reinterpret_cast<int32_t*>(fn + 1);
-		const auto target = reinterpret_cast<intptr_t>(fn) + 5 + rel;
-		auto* t = static_cast<unsigned char*>(tramp);
-		t[0] = 0xE9;
-		*reinterpret_cast<int32_t*>(t + 1) = static_cast<int32_t>(target - (reinterpret_cast<intptr_t>(tramp) + 5));
-		chainedToSm = true;
-	}
-	else
-	{
-		// Pristine prologue: reproduce the first instructions (push ebp;
-		// mov ebp,esp; sub esp,0x140 - 9 bytes, the same window SourceMod
-		// itself consumes) and continue at fn+9.
-		std::memcpy(tramp, fn, 9);
-		auto* t = static_cast<unsigned char*>(tramp);
-		t[9] = 0xE9;
-		*reinterpret_cast<int32_t*>(t + 10) = static_cast<int32_t>((reinterpret_cast<intptr_t>(fn) + 9) - (reinterpret_cast<intptr_t>(tramp) + 14));
-	}
-
-	DWORD oldprotect = 0;
-
-	if (!VirtualProtect(fn, 16, PAGE_EXECUTE_READWRITE, &oldprotect))
-	{
-		VirtualFree(tramp, 0, MEM_RELEASE);
-		s_fireOutputHookDone = true;
-		smutils->LogError(myself, "[NMRiH] Could not make FireOutput writable; objective output hook disabled.");
-		return;
-	}
-
-	fn[0] = 0xE9;
-	*reinterpret_cast<int32_t*>(fn + 1) = static_cast<int32_t>(reinterpret_cast<intptr_t>(&HookedFireOutput) - (reinterpret_cast<intptr_t>(fn) + 5));
-	VirtualProtect(fn, 16, oldprotect, &oldprotect);
-	FlushInstructionCache(GetCurrentProcess(), fn, 16);
-
-	s_fireOutputFn = fn;
-	s_fireOutputTrampoline = tramp;
-	s_fireOutputHookDone = true;
-
-	smutils->LogMessage(myself, "[NMRiH] FireOutput hooked at %p (trampoline %p, %s).",
-		reinterpret_cast<void*>(fn), tramp,
-		chainedToSm ? "chained to SourceMod output detour" : "direct");
-}
-
-#else
-
-void CNMRiHMod::InstallObjectiveOutputHook()
-{
-	// The x86 MSVC naked FireOutput detour is unavailable on this platform.
-	// ObjectiveBegin / ObjectiveEnd are still observed via the AcceptInput
-	// vtable hook and SourceMod's HookEntityOutput callbacks.
-	if (!s_fireOutputHookDone)
-	{
-		s_fireOutputHookDone = true;
-		smutils->LogMessage(myself, "[NMRiH] x86-only FireOutput detour disabled on this platform; using AcceptInput and SourceMod output hooks.");
-	}
-}
-
-#endif
 
 // ---------------------------------------------------------------------------
 // CNMRiHObjectiveTable : offline generated per map objective table

@@ -131,22 +131,18 @@ public:
 	// Objective chain state tracked directly from the game: the done count and last
 	// completed name come from the extension's own objective_complete event listener,
 	// the active objective from the ObjectiveBegin / ObjectiveEnd inputs observed on
-	// boundary entities through the AcceptInput vtable hook and the OnObjectiveBegin /
-	// OnObjectiveEnd outputs observed through the CBaseEntityOutput::FireOutput
-	// detour. No sm_nmsr_obj_* convar is read anywhere in the extension.
+	// boundary entities through the AcceptInput vtable hook (gamedata slot). No
+	// sm_nmsr_obj_* convar is read anywhere in the extension.
 	int GetObjectiveDoneCount() const { return m_objDoneCount; }
 	const char* GetLastCompletedObjectiveName() const { return m_objLastName; }
 	const char* GetActiveBoundaryName() const { return m_activeBoundary; }
 
-	// Called from the boundary AcceptInput vtable hook and the FireOutput detour
-	// (nmrih_mod.cpp). "source" overrides the name shown in the log line.
+	// Called from the boundary AcceptInput vtable hook (nmrih_mod.cpp). "source"
+	// overrides the name shown in the log line.
 	void NotifyBoundaryInput(const char* inputName, CBaseEntity* boundary, const char* source = nullptr);
 	// Patches the boundary class's AcceptInput vtable slot once a boundary exists.
+	// The slot index comes from gamedata only; no game code is byte-patched.
 	void InstallBoundaryInputHook();
-	// Detours CBaseEntityOutput::FireOutput (address from the sdktools.games
-	// signature, no entity instance required) so the first objective burst of a
-	// round is observed even when it fires before any vtable could be patched.
-	void InstallObjectiveOutputHook();
 
 	// True when a bot without a body is allowed to spawn itself through the engine.
 	bool IsAutoSpawnEnabled() const;

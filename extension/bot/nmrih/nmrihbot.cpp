@@ -25,20 +25,7 @@
 // nothing ever calls the player Spawn and every bot stays a bodiless spectator. The
 // spawn is invoked through the CNMRiH_Player vtable slot that the community gamedata
 // documents for NMRiH. Guarded on purpose: one spawn per call, never on a live bot.
-static ConVar nmrih_spawn_slot("sm_navbot_nmrih_spawn_slot", "-1", FCVAR_CHEAT,
-	"NMRiH CNMRiH_Player::Spawn vtable slot override (-1 = gamedata 'Spawn').");
-
-// Resolve a vtable slot index from gamedata (platform-specific), with an
-// optional ConVar override for emergency tuning. Returns -1 if missing or
-// out of range; callers MUST bail out instead of using a hardcoded slot.
-static int NMRiHVTableSlot(const char* gdName, int cvarOverride, const char* backupName = nullptr)
-{
-	if (cvarOverride >= 0 && cvarOverride < 1024)
-	{
-		return cvarOverride;
-	}
-	return UtilHelpers::gamedata::GetVTableSlot(gdName, backupName);
-}
+// The slot index is read from gamedata only (UtilHelpers::gamedata::GetVTableSlot).
 
 CNMRiHBot::CNMRiHBot(edict_t* edict) :
 	CBaseBot(edict)
@@ -348,7 +335,7 @@ bool CNMRiHBot::ForceSpawnNow()
 		return false;
 	}
 
-	int slot = NMRiHVTableSlot("Spawn", nmrih_spawn_slot.GetInt());
+	int slot = UtilHelpers::gamedata::GetVTableSlot("Spawn");
 
 	if (slot < 0 || slot >= 1024 || vtable[slot] == nullptr)
 	{
@@ -578,9 +565,7 @@ bool CNMRiHBot::ActivateWeapon(CBaseEntity* weapon)
 	// input, so nobody would ever call it for them and they would keep swinging
 	// me_fists at 350 hp runners.
 	void** vt = *reinterpret_cast<void***>(GetEntity());
-	static ConVar switchSlot("sm_navbot_nmrih_weaponswitch_slot", "-1", FCVAR_GAMEDLL,
-		"NMRiH CBaseCombatCharacter::Weapon_Switch vtable slot override (-1 = gamedata).");
-	int slot = NMRiHVTableSlot("Weapon_Switch", switchSlot.GetInt());
+	int slot = UtilHelpers::gamedata::GetVTableSlot("Weapon_Switch");
 	using WeaponSwitchFn = bool (NMRIH_THISCALL *)(void *, CBaseEntity *, int);
 	const bool switched = (vt != nullptr && slot >= 0 && slot < 1024 && vt[slot] != nullptr)
 		&& reinterpret_cast<WeaponSwitchFn>(vt[slot])(GetEntity(), weapon, 0);
@@ -685,9 +670,7 @@ void CNMRiHBot::EnsureArmed()
 	}
 
 	// CBasePlayer::GiveNamedItem vtable slot from gamedata (424 Windows / 425 Linux).
-	static ConVar giveSlot("sm_navbot_nmrih_givenameditem_slot", "-1", FCVAR_GAMEDLL,
-		"NMRiH CBasePlayer::GiveNamedItem vtable slot override (-1 = gamedata).");
-	int slot = NMRiHVTableSlot("GiveNamedItem", giveSlot.GetInt());
+	int slot = UtilHelpers::gamedata::GetVTableSlot("GiveNamedItem");
 	using GiveNamedItemFn = CBaseEntity * (NMRIH_THISCALL *)(void *, const char *, int);
 	void **vt = *reinterpret_cast<void ***>(GetEntity());
 	if (slot < 0 || slot >= 1024 || vt == nullptr || vt[slot] == nullptr)
@@ -916,9 +899,7 @@ bool CNMRiHBot::ForcePlayerWeld(CBaseEntity* trig, CBaseEntity* weapon)
 	}
 
 	void** vt = *reinterpret_cast<void***>(trig);
-	static ConVar startUsingSlot("sm_navbot_nmrih_startusing_slot", "-1", FCVAR_GAMEDLL,
-		"NMRiH CNMRiH_Trigger_ProgressWeapon::StartUsing vtable slot override (-1 = gamedata).");
-	int slot = NMRiHVTableSlot("StartUsing", startUsingSlot.GetInt(), "Use");
+	int slot = UtilHelpers::gamedata::GetVTableSlot("StartUsing", "Use");
 
 	using StartUsingFn = int(NMRIH_THISCALL*)(void*, void*, void*, int, float);
 	if (vt == nullptr || slot < 0 || slot >= 1024 || vt[slot] == nullptr)
@@ -1064,10 +1045,7 @@ void CNMRiHBot::EnsureToolGranted(const char* toolclass)
 	const std::size_t wcount = entprops->GetEntPropArraySize(GetEntity(), Prop_Send, "m_hMyWeapons");
 
 	// CBasePlayer::GiveNamedItem vtable slot from gamedata (424 Windows / 425 Linux).
-	// Distinct ConVar name from EnsureArmed's to avoid a duplicate registration.
-	static ConVar toolGrantSlot("sm_navbot_nmrih_toolgrantslot", "-1", FCVAR_GAMEDLL | FCVAR_CHEAT,
-		"NMRiH CBasePlayer::GiveNamedItem vtable slot override (tool grant path, -1 = gamedata).");
-	int slot = NMRiHVTableSlot("GiveNamedItem", toolGrantSlot.GetInt());
+	int slot = UtilHelpers::gamedata::GetVTableSlot("GiveNamedItem");
 	using GiveNamedItemFn = CBaseEntity * (NMRIH_THISCALL *)(void *, const char *, int);
 	void **vt = *reinterpret_cast<void ***>(GetEntity());
 	if (slot < 0 || slot >= 1024 || vt == nullptr || vt[slot] == nullptr)
