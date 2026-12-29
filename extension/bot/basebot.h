@@ -338,6 +338,8 @@ private:
 	int m_debugtextoffset;
 	Vector m_homepos; // Position where the bot spawned
 #if METAMOD_PLAPI_VERSION <= 17
+	inline static std::int32_t s_offsetEventKilled{ -1 }; // -1 disables optional hook
+	inline static std::int32_t s_offsetEventKilledOther{ -1 }; // -1 disables optional hook
 	std::vector<int> m_shhooks; // IDs of SourceHook's hooks
 #endif // METAMOD_PLAPI_VERSION <= 17
 	IntervalTimer m_burningtimer;
@@ -355,8 +357,8 @@ private:
 	inline static std::int32_t s_offsetSpawn{ 0 };
 	inline static std::int32_t s_offsetTouch{ 0 };
 	inline static std::int32_t s_offsetOnTakeDamageAlive{ 0 };
-	inline static std::int32_t s_offsetEventKilled{ 0 };
-	inline static std::int32_t s_offsetEventKilledOther{ 0 };
+	inline static std::int32_t s_offsetEventKilled{ -1 };
+	inline static std::int32_t s_offsetEventKilledOther{ -1 };
 	inline static std::int32_t s_offsetPhysicsSimulate{ 0 };
 	inline static std::int32_t s_offsetWeaponEquip{ 0 };
 	inline static std::int32_t s_offsetRunPlayerCommand{ 0 };

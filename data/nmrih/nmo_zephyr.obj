@@ -1,0 +1,164 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_zephyr"
+
+	"objective9_boundary_removebrake"
+	{
+		"order"	"9"
+		"kind"	"CARRY"
+		"boundary"	"objective9_boundary_removebrake"
+		"goal"	"-292.0 2400.0 -63.8"
+		"radius"	"320"
+	}
+
+	"objective10_boundary_callready"
+	{
+		"order"	"10"
+		"kind"	"USE"
+		"boundary"	"objective10_boundary_callready"
+		"candidates"	"obj_callready_button"
+		"goal"	"-132.0 2360.0 -20.0"
+		"radius"	"320"
+	}
+
+	"objective8_boundary_flipswitch2"
+	{
+		"order"	"8"
+		"kind"	"USE"
+		"boundary"	"objective8_boundary_flipswitch2"
+		"candidates"	"objective8_switch"
+		"goal"	"2500.0 2284.0 -95.8"
+		"radius"	"320"
+	}
+
+	"objective7_boundary_flipswitch"
+	{
+		"order"	"7"
+		"kind"	"USE"
+		"boundary"	"objective7_boundary_flipswitch"
+		"candidates"	"objective7_switch"
+		"goal"	"3992.0 2944.0 -95.8"
+		"radius"	"320"
+	}
+
+	"objective6_boundary_turntable"
+	{
+		"order"	"6"
+		"kind"	"USE"
+		"boundary"	"objective6_boundary_turntable"
+		"candidates"	"objective6_turntable_console"
+		"goal"	"1332.4 4712.0 -88.0"
+		"radius"	"320"
+	}
+
+	"objective6_boundary_unclog"
+	{
+		"order"	"6"
+		"kind"	"USE"
+		"boundary"	"objective6_boundary_unclog"
+		"candidates"	"turntable_rotator"
+		"goal"	"1136.0 5136.0 -143.8"
+		"radius"	"320"
+	}
+
+	"objective6_boundary_powerupTable"
+	{
+		"order"	"6"
+		"kind"	"USE"
+		"boundary"	"objective6_boundary_powerupTable"
+		"candidates"	"objective6_turntable_console"
+		"goal"	"1432.0 4704.0 -55.8"
+		"radius"	"320"
+	}
+
+	"objective5_boundary_code_c"
+	{
+		"order"	"5"
+		"kind"	"USE"
+		"boundary"	"objective5_boundary_code_c"
+		"candidates"	"b4_officedoor2"
+		"goal"	"-1536.0 1311.6 -40.0"
+		"radius"	"320"
+	}
+
+	"objective5_boundary_code_a"
+	{
+		"order"	"5"
+		"kind"	"USE"
+		"boundary"	"objective5_boundary_code_a"
+		"candidates"	"b4_officedoor2"
+		"goal"	"-1536.0 1312.0 -72.0"
+		"radius"	"320"
+	}
+
+	"objective5_boundary_code_b"
+	{
+		"order"	"5"
+		"kind"	"USE"
+		"boundary"	"objective5_boundary_code_b"
+		"candidates"	"b4_officedoor2"
+		"goal"	"-1536.0 1311.6 -56.0"
+		"radius"	"320"
+	}
+
+	"objective4_boundary_radio"
+	{
+		"order"	"4"
+		"kind"	"USE"
+		"boundary"	"objective4_boundary_radio"
+		"goal"	"-803.7 1240.0 -24.0"
+		"radius"	"320"
+	}
+
+	"objective3_boundary_elevator"
+	{
+		"order"	"3"
+		"kind"	"USE"
+		"boundary"	"objective3_boundary_elevator"
+		"candidates"	"b3_Warehouse_elevator_door21"
+		"goal"	"-1349.5 832.0 -56.0"
+		"radius"	"320"
+	}
+
+	"objective2_anti2_boundary_welder"
+	{
+		"order"	"2"
+		"kind"	"CARRY"
+		"boundary"	"objective2_anti2_boundary_welder"
+		"candidates"	"b3_warehouse_grate"
+		"goal"	"-768.0 -96.9 -240.0"
+		"radius"	"320"
+	}
+
+	"objective2_anti_boundary_manhole"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"objective2_anti_boundary_manhole"
+		"candidates"	"obj_manhole"
+		"goal"	"0.0 -448.0 -240.0"
+		"radius"	"320"
+	}
+
+	"objective2_boundary_blowwall"
+	{
+		"order"	"2"
+		"kind"	"BREAK"
+		"boundary"	"objective2_boundary_blowwall"
+		"candidates"	"b3_blowup_break"
+		"goal"	"-920.7 -152.0 -240.0"
+		"radius"	"320"
+	}
+
+	"objective1_boundary_EscApt"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"objective1_boundary_EscApt"
+		"candidates"	"b2_door1"
+		"goal"	"198.1 -448.0 -224.0"
+		"radius"	"320"
+	}
+
+}

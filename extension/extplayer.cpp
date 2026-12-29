@@ -382,7 +382,7 @@ bool CBaseExtPlayer::Weapon_OwnsThisType(const char* weapon, edict_t** result)
 
 CBaseEntity* CBaseExtPlayer::GetActiveWeapon() const
 {
-	return entprops->GetCachedDataPtr<CHandle<CBaseEntity>>(GetEntity(), CEntPropUtils::CacheIndex::CBASECOMBATCHARACTER_ACTIVEWEAPON)->Get();
+	return entprops->GetHandlePropEntitySafe(GetEntity(), "m_hActiveWeapon");
 }
 
 bool CBaseExtPlayer::IsActiveWeapon(const char* classname) const

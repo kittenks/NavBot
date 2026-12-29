@@ -3401,7 +3401,9 @@ static void CommandNavGenerate( void )
 	if ( !extension->IsCommandIssuedByServerAdmin() )
 		return;
 
+	META_CONPRINTF("[NAVDBG] CommandNavGenerate enter, TheNavMesh=%p dedicated=%d\n", (void *)TheNavMesh, (int)engine->IsDedicatedServer());
 	TheNavMesh->BeginGeneration();
+	META_CONPRINT("[NAVDBG] CommandNavGenerate returned from BeginGeneration\n");
 }
 static ConCommand sm_nav_generate( "sm_nav_generate", CommandNavGenerate, "Generate a Navigation Mesh for the current map and save it to disk.", FCVAR_GAMEDLL | FCVAR_CHEAT );
 
@@ -4967,4 +4969,1476 @@ CON_COMMAND_F(sm_nav_rcbot2_import, "Imports waypoints from RCBot2", FCVAR_GAMED
 CON_COMMAND_F(sm_nav_debug_blockers, "Shows debug information of nav blockers.", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
 	TheNavMesh->CommandNavDebugAutoBlockers();
+}
+
+//--------------------------------------------------------------------------------------------------------
+// Nav mesh connectivity audit / repair
+//
+// The NMRiH meshes are generated from scratch at runtime, so a stairwell or a doorway can end up as an
+// island of areas: both sides exist but no link joins them, and every path across fails with "too many
+// path failures". These commands report the islands and bridge the closest gap between them.
+//--------------------------------------------------------------------------------------------------------
+#include <unordered_map>
+#include <map>
+#include <algorithm>
+#include <cfloat>
+
+namespace NavConnectivity
+{
+	struct CollectAllAreas
+	{
+		std::vector<CNavArea*>* areas = nullptr;
+
+		bool operator()(CNavArea* area)
+		{
+			areas->push_back(area);
+			return true;
+		}
+	};
+
+	void CollectAreas(std::vector<CNavArea*>& out)
+	{
+		CollectAllAreas func;
+		func.areas = &out;
+		CNavMesh::ForAllAreas(func);
+	}
+
+	class UnionFind
+	{
+	public:
+		explicit UnionFind(size_t count) : m_parent(count)
+		{
+			for (size_t i = 0; i < count; i++)
+			{
+				m_parent[i] = static_cast<int>(i);
+			}
+		}
+
+		int Find(int i)
+		{
+			while (m_parent[static_cast<size_t>(i)] != i)
+			{
+				m_parent[static_cast<size_t>(i)] = m_parent[static_cast<size_t>(m_parent[static_cast<size_t>(i)])];
+				i = m_parent[static_cast<size_t>(i)];
+			}
+
+			return i;
+		}
+
+		void Join(int a, int b)
+		{
+			a = Find(a);
+			b = Find(b);
+
+			if (a != b)
+			{
+				m_parent[static_cast<size_t>(b)] = a;
+			}
+		}
+
+	private:
+		std::vector<int> m_parent;
+	};
+
+	void BuildIslands(const std::vector<CNavArea*>& areas, std::unordered_map<const CNavArea*, int>& index, UnionFind& uf)
+	{
+		for (int i = 0; i < static_cast<int>(areas.size()); i++)
+		{
+			index[areas[static_cast<size_t>(i)]] = i;
+		}
+
+		for (int i = 0; i < static_cast<int>(areas.size()); i++)
+		{
+			CNavArea* area = areas[static_cast<size_t>(i)];
+
+			for (int dir = static_cast<int>(NavDirType::NORTH); dir < static_cast<int>(NavDirType::NUM_DIRECTIONS); dir++)
+			{
+				const NavConnectVector* connects = area->GetAdjacentAreas(static_cast<NavDirType>(dir));
+
+				for (int c = 0; c < connects->Count(); c++)
+				{
+					const CNavArea* other = connects->Element(c).area;
+
+					if (other == nullptr)
+					{
+						continue;
+					}
+
+					auto it = index.find(other);
+
+					if (it != index.end())
+					{
+						uf.Join(i, it->second);
+					}
+				}
+			}
+		}
+	}
+
+	float ClosestGap(CNavArea* a, CNavArea* b, Vector& pa, Vector& pb)
+	{
+		a->GetClosestPointOnArea(b->GetCenter(), &pa);
+		b->GetClosestPointOnArea(pa, &pb);
+
+		return (pa - pb).Length();
+	}
+
+	NavDirType DirTo(const Vector& from, const Vector& to)
+	{
+		const float dx = to.x - from.x;
+		const float dy = to.y - from.y;
+
+		if (fabsf(dx) >= fabsf(dy))
+		{
+			return dx >= 0.0f ? NavDirType::EAST : NavDirType::WEST;
+		}
+
+		return dy >= 0.0f ? NavDirType::SOUTH : NavDirType::NORTH;
+	}
+
+	void BuildGroups(const std::vector<CNavArea*>& areas, std::vector<std::vector<int>>& groups)
+	{
+		std::unordered_map<const CNavArea*, int> index;
+		index.reserve(areas.size());
+		UnionFind uf(areas.size());
+		BuildIslands(areas, index, uf);
+
+		std::map<int, std::vector<int>> islands;
+
+		for (int i = 0; i < static_cast<int>(areas.size()); i++)
+		{
+			islands[uf.Find(i)].push_back(i);
+		}
+
+		for (auto& kv : islands)
+		{
+			groups.push_back(kv.second);
+		}
+
+		std::sort(groups.begin(), groups.end(), [](const std::vector<int>& a, const std::vector<int>& b) {
+			return a.size() > b.size();
+		});
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_check, "Reports the disconnected islands of the loaded nav mesh and the closest gap to the main island.", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if (!TheNavMesh->IsLoaded())
+	{
+		Msg("[NavCheck] no nav mesh is loaded. \n");
+		return;
+	}
+
+	std::vector<CNavArea*> areas;
+	NavConnectivity::CollectAreas(areas);
+
+	if (areas.empty())
+	{
+		Msg("[NavCheck] the nav mesh has no areas. \n");
+		return;
+	}
+
+	std::vector<std::vector<int>> groups;
+	NavConnectivity::BuildGroups(areas, groups);
+
+	Msg("[NavCheck] areas=%i islands=%i \n", static_cast<int>(areas.size()), static_cast<int>(groups.size()));
+
+	for (size_t g = 0; g < groups.size() && g < 24; g++)
+	{
+		Vector center(0.0f, 0.0f, 0.0f);
+
+		for (int i : groups[g])
+		{
+			center += areas[static_cast<size_t>(i)]->GetCenter();
+		}
+
+		center /= static_cast<float>(groups[g].size());
+
+		Msg("[NavCheck] island#%i size=%i center=<%.0f, %.0f, %.0f> \n", static_cast<int>(g),
+			static_cast<int>(groups[g].size()), center.x, center.y, center.z);
+	}
+
+	// Closest gap from every island to the main island, so the broken spot is identifiable.
+	for (size_t g = 1; g < groups.size() && g < 24; g++)
+	{
+		CNavArea* besta = nullptr;
+		CNavArea* bestb = nullptr;
+		Vector bestpa(0.0f, 0.0f, 0.0f);
+		Vector bestpb(0.0f, 0.0f, 0.0f);
+		float bestgap = FLT_MAX;
+
+		for (int ai : groups[g])
+		{
+			CNavArea* a = areas[static_cast<size_t>(ai)];
+
+			for (int bi : groups[0])
+			{
+				CNavArea* b = areas[static_cast<size_t>(bi)];
+				Vector pa;
+				Vector pb;
+				const float gap = NavConnectivity::ClosestGap(a, b, pa, pb);
+
+				if (gap < bestgap)
+				{
+					bestgap = gap;
+					besta = a;
+					bestb = b;
+					bestpa = pa;
+					bestpb = pb;
+				}
+			}
+		}
+
+		if (besta != nullptr)
+		{
+			Msg("[NavCheck] island#%i gap=%.1f from <%.0f, %.0f, %.0f> (area #%i) to <%.0f, %.0f, %.0f> (area #%i) \n",
+				static_cast<int>(g), bestgap, bestpa.x, bestpa.y, bestpa.z, besta->GetID(),
+				bestpb.x, bestpb.y, bestpb.z, bestb->GetID());
+		}
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_repair, "Bridges every disconnected nav mesh island into one by linking the closest area pair. Usage: sm_navbot_nav_repair <maxgap> <maxdz>", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if (!TheNavMesh->IsLoaded())
+	{
+		Msg("[NavRepair] no nav mesh is loaded. \n");
+		return;
+	}
+
+	float maxgap = 200.0f;
+	float maxdz = 96.0f;
+
+	if (args.ArgC() >= 2)
+	{
+		maxgap = static_cast<float>(std::atof(args[1]));
+	}
+
+	if (args.ArgC() >= 3)
+	{
+		maxdz = static_cast<float>(std::atof(args[2]));
+	}
+
+	std::vector<CNavArea*> areas;
+	NavConnectivity::CollectAreas(areas);
+
+	if (areas.empty())
+	{
+		Msg("[NavRepair] the nav mesh has no areas. \n");
+		return;
+	}
+
+	std::vector<std::vector<int>> groups;
+	NavConnectivity::BuildGroups(areas, groups);
+
+	Msg("[NavRepair] areas=%i islands=%i maxgap=%.0f maxdz=%.0f \n",
+		static_cast<int>(areas.size()), static_cast<int>(groups.size()), maxgap, maxdz);
+
+	if (groups.size() <= 1)
+	{
+		Msg("[NavRepair] the mesh is already fully connected, nothing to do. \n");
+		return;
+	}
+
+	std::vector<CNavArea*> merged;
+
+	for (int i : groups[0])
+	{
+		merged.push_back(areas[static_cast<size_t>(i)]);
+	}
+
+	int bridged = 0;
+	int failed = 0;
+
+	for (size_t g = 1; g < groups.size(); g++)
+	{
+		CNavArea* besta = nullptr;
+		CNavArea* bestb = nullptr;
+		Vector bestpa(0.0f, 0.0f, 0.0f);
+		Vector bestpb(0.0f, 0.0f, 0.0f);
+		float bestgap = FLT_MAX;
+
+		for (int ai : groups[g])
+		{
+			CNavArea* a = areas[static_cast<size_t>(ai)];
+
+			for (CNavArea* b : merged)
+			{
+				Vector pa;
+				Vector pb;
+				const float gap = NavConnectivity::ClosestGap(a, b, pa, pb);
+
+				if (gap < bestgap)
+				{
+					bestgap = gap;
+					besta = a;
+					bestb = b;
+					bestpa = pa;
+					bestpb = pb;
+				}
+			}
+		}
+
+		const float dz = (besta != nullptr && bestb != nullptr) ? fabsf(bestpa.z - bestpb.z) : 99999.0f;
+
+		if (besta == nullptr || bestgap > maxgap || dz > maxdz)
+		{
+			failed++;
+
+			Msg("[NavRepair] island#%i (size=%i) NOT bridged: gap=%.1f dz=%.1f \n",
+				static_cast<int>(g), static_cast<int>(groups[g].size()), besta != nullptr ? bestgap : -1.0f, dz);
+
+			continue;
+		}
+
+		const NavDirType dir = NavConnectivity::DirTo(besta->GetCenter(), bestb->GetCenter());
+		besta->ConnectTo(bestb, dir);
+		bestb->ConnectTo(besta, OppositeDirection(dir));
+		bridged++;
+
+		Msg("[NavRepair] bridged island#%i (size=%i) gap=%.1f <%.0f, %.0f, %.0f> -> <%.0f, %.0f, %.0f> \n",
+			static_cast<int>(g), static_cast<int>(groups[g].size()), bestgap,
+			bestpa.x, bestpa.y, bestpa.z, bestpb.x, bestpb.y, bestpb.z);
+
+		for (int i : groups[g])
+		{
+			merged.push_back(areas[static_cast<size_t>(i)]);
+		}
+	}
+
+	Msg("[NavRepair] bridged=%i failed=%i \n", bridged, failed);
+
+	// Verify the result before touching the file.
+	std::vector<std::vector<int>> after;
+	NavConnectivity::BuildGroups(areas, after);
+	Msg("[NavRepair] islands after repair: %i \n", static_cast<int>(after.size()));
+
+	for (size_t g = 0; g < after.size() && g < 24; g++)
+	{
+		Vector center(0.0f, 0.0f, 0.0f);
+
+		for (int i : after[g])
+		{
+			center += areas[static_cast<size_t>(i)]->GetCenter();
+		}
+
+		center /= static_cast<float>(after[g].size());
+
+		Msg("[NavRepair] remaining island#%i size=%i center=<%.0f, %.0f, %.0f> \n", static_cast<int>(g),
+			static_cast<int>(after[g].size()), center.x, center.y, center.z);
+	}
+
+	if (after.size() > 1)
+	{
+		Msg("[NavRepair] WARNING: mesh still has isolated islands after repair, saving anyway. \n");
+	}
+
+	if (TheNavMesh->Save())
+	{
+		Msg("[NavRepair] nav mesh saved. \n");
+	}
+	else
+	{
+		Msg("[NavRepair] WARNING: nav mesh save failed. \n");
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------
+// Nav mesh path reachability test
+//
+// Bridges are useless if the result still cannot be traversed, so this runs the same A* the bots use and
+// reports whether a path exists between two points, and how far the search got if it does not.
+//--------------------------------------------------------------------------------------------------------
+namespace NavConnectivity
+{
+	class CTestSearch : public INavAStarSearch<CNavArea>
+	{
+	public:
+		class CSearchResult
+		{
+		public:
+			bool success = false;
+			float cost = 0.0f;
+			float length = 0.0f;
+			int segments = 0;
+		};
+
+		CSearchResult Run(CNavArea* start, const Vector& goal)
+		{
+			CSearchResult result;
+
+			Clear();
+			SetStart(start);
+			SetGoalPosition(goal);
+
+			auto gcost = [](CNavArea* area, CNavArea* fromArea, const CNavLadder* ladder, const NavOffMeshConnection* link, const CNavElevator* elevator) -> float {
+				float cost = 0.0f;
+
+				if (fromArea == nullptr)
+				{
+					return 0.0f;
+				}
+
+				cost = (area->GetCenter() - fromArea->GetCenter()).Length();
+
+				if (ladder != nullptr)
+				{
+					cost += 50.0f;
+				}
+
+				return cost;
+			};
+
+			auto hcost = [](CNavArea* area, const Vector& goalpos) -> float {
+				return (area->GetCenter() - goalpos).Length();
+			};
+
+			DoSearch(gcost, hcost);
+
+			result.success = FoundPath();
+			result.cost = GetTotalCost();
+			result.segments = static_cast<int>(GetPath().size());
+
+			if (result.success)
+			{
+				Vector prev = GetPath().front()->GetCenter();
+
+				for (CNavArea* area : GetPath())
+				{
+					result.length += (area->GetCenter() - prev).Length();
+					prev = area->GetCenter();
+				}
+
+				result.length += (goal - prev).Length();
+
+				const std::vector<CNavArea*>& nodes = GetPath();
+				const int shown = static_cast<int>(nodes.size()) < 16 ? static_cast<int>(nodes.size()) : 16;
+
+				for (int i = 0; i < shown; i++)
+				{
+					const Vector& c = nodes[static_cast<size_t>(i)]->GetCenter();
+					Msg("[NavPath]   node%02i area=#%u <%0.f, %.0f, %.0f> \n", i, nodes[static_cast<size_t>(i)]->GetID(), c.x, c.y, c.z);
+				}
+			}
+
+			return result;
+		}
+	};
+
+	void PrintPathResult(const char* tag, const Vector& start, const Vector& goal)
+	{
+		CNavArea* startarea = TheNavMesh->GetNearestNavArea(start, 512.0f);
+		CNavArea* goalarea = TheNavMesh->GetNearestNavArea(goal, 512.0f);
+
+		if (startarea == nullptr || goalarea == nullptr)
+		{
+			Msg("[NavPath] %s: no nav area near %s point (start=%s goal=%s) \n", tag,
+				startarea == nullptr ? "start" : "goal",
+				startarea == nullptr ? "null" : "ok", goalarea == nullptr ? "null" : "ok");
+
+			return;
+		}
+
+		CTestSearch search;
+		CTestSearch::CSearchResult result = search.Run(startarea, goal);
+
+		Msg("[NavPath] %s: %s start=#%u goal=#%u segments=%i length=%.1f cost=%.1f \n", tag,
+			result.success ? "REACHABLE" : "NO PATH", startarea->GetID(), goalarea->GetID(),
+			result.segments, result.length, result.cost);
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_path, "Tests whether the bots can path between two points. Usage: sm_navbot_nav_path <x1> <y1> <z1> <x2> <y2> <z2>", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if (!TheNavMesh->IsLoaded())
+	{
+		Msg("[NavPath] no nav mesh is loaded. \n");
+		return;
+	}
+
+	if (args.ArgC() < 7)
+	{
+		Msg("[NavPath] usage: sm_navbot_nav_path <x1> <y1> <z1> <x2> <y2> <z2> \n");
+		return;
+	}
+
+	Vector start(static_cast<float>(std::atof(args[1])), static_cast<float>(std::atof(args[2])), static_cast<float>(std::atof(args[3])));
+	Vector goal(static_cast<float>(std::atof(args[4])), static_cast<float>(std::atof(args[5])), static_cast<float>(std::atof(args[6])));
+
+	NavConnectivity::PrintPathResult("query", start, goal);
+}
+
+CON_COMMAND_F(sm_navbot_nav_pathobj, "Tests pathing from the bots position to the first objective target. Usage: sm_navbot_nav_pathobj <x1> <y1> <z1> <x2> <y2> <z2> [count]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if (!TheNavMesh->IsLoaded())
+	{
+		Msg("[NavPath] no nav mesh is loaded. \n");
+		return;
+	}
+
+	if (args.ArgC() < 7)
+	{
+		Msg("[NavPath] usage: sm_navbot_nav_pathobj <x1> <y1> <z1> <x2> <y2> <z2> \n");
+		return;
+	}
+
+	Vector start(static_cast<float>(std::atof(args[1])), static_cast<float>(std::atof(args[2])), static_cast<float>(std::atof(args[3])));
+	Vector goal(static_cast<float>(std::atof(args[4])), static_cast<float>(std::atof(args[5])), static_cast<float>(std::atof(args[6])));
+
+	NavConnectivity::PrintPathResult("objective", start, goal);
+}
+
+//--------------------------------------------------------------------------------------------------------
+// Nav mesh position probe
+//
+// Reports the engine's view of a position: point contents, a downward hull trace and the nearest nav area.
+// Used to tell a mesh problem (area floating in the air) apart from a geometry problem (a real wall).
+//--------------------------------------------------------------------------------------------------------
+CON_COMMAND_F(sm_navbot_nav_probe, "Reports point contents, ground trace and nearest nav area at a position. Usage: sm_navbot_nav_probe <x> <y> <z>", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if (args.ArgC() < 4)
+	{
+		Msg("[NavProbe] usage: sm_navbot_nav_probe <x> <y> <z> \n");
+		return;
+	}
+
+	Vector pos(static_cast<float>(std::atof(args[1])), static_cast<float>(std::atof(args[2])), static_cast<float>(std::atof(args[3])));
+
+	const int contents = trace::pointcontents(pos);
+	Msg("[NavProbe] pos=<%.0f, %.0f, %.0f> contents=0x%x water=%i \n", pos.x, pos.y, pos.z, contents,
+		(contents & MASK_WATER) != 0 ? 1 : 0);
+
+	Vector start = pos;
+	start.z += 32.0f;
+	Vector end = pos;
+	end.z -= 512.0f;
+	Vector mins(-16.0f, -16.0f, 0.0f);
+	Vector maxs(16.0f, 16.0f, 72.0f);
+	trace_t tr;
+	trace::hull(start, end, mins, maxs, MASK_PLAYERSOLID, nullptr, COLLISION_GROUP_PLAYER_MOVEMENT, tr);
+
+	const char* classname = "worldspawn";
+
+	if (tr.m_pEnt != nullptr)
+	{
+		const char* cls = gamehelpers->GetEntityClassname(tr.m_pEnt);
+
+		if (cls != nullptr)
+		{
+			classname = cls;
+		}
+	}
+
+	Msg("[NavProbe] ground trace fraction=%.3f startsolid=%i hit=<%.1f, %.1f, %.1f> surface=%.1f entity=%s \n",
+		tr.fraction, tr.startsolid ? 1 : 0, tr.endpos.x, tr.endpos.y, tr.endpos.z,
+		pos.z - (tr.endpos.z), classname);
+
+	if (TheNavMesh->IsLoaded())
+	{
+		CNavArea* area = TheNavMesh->GetNearestNavArea(pos, 512.0f);
+
+		if (area != nullptr)
+		{
+			const Vector& c = area->GetCenter();
+			Msg("[NavProbe] nearest area=#%u center=<%.0f, %.0f, %.0f> dz=%.1f \n", area->GetID(), c.x, c.y, c.z, pos.z - c.z);
+		}
+		else
+		{
+			Msg("[NavProbe] no nav area within 512 units. \n");
+		}
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_trace, "Traces a player hull between two points and reports the obstruction. Usage: sm_navbot_nav_trace <x1> <y1> <z1> <x2> <y2> <z2>", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if (args.ArgC() < 7)
+	{
+		Msg("[NavTrace] usage: sm_navbot_nav_trace <x1> <y1> <z1> <x2> <y2> <z2> \n");
+		return;
+	}
+
+	Vector start(static_cast<float>(std::atof(args[1])), static_cast<float>(std::atof(args[2])), static_cast<float>(std::atof(args[3])));
+	Vector end(static_cast<float>(std::atof(args[4])), static_cast<float>(std::atof(args[5])), static_cast<float>(std::atof(args[6])));
+	Vector mins(-16.0f, -16.0f, 0.0f);
+	Vector maxs(16.0f, 16.0f, 72.0f);
+	trace_t tr;
+	trace::hull(start, end, mins, maxs, MASK_PLAYERSOLID, nullptr, COLLISION_GROUP_PLAYER_MOVEMENT, tr);
+
+	const char* classname = "worldspawn";
+
+	if (tr.m_pEnt != nullptr)
+	{
+		const char* cls = gamehelpers->GetEntityClassname(tr.m_pEnt);
+
+		if (cls != nullptr)
+		{
+			classname = cls;
+		}
+	}
+
+	Msg("[NavTrace] fraction=%.3f startsolid=%i endpos=<%.1f, %.1f, %.1f> normal=<%.2f, %.2f, %.2f> entity=%s \n",
+		tr.fraction, tr.startsolid ? 1 : 0, tr.endpos.x, tr.endpos.y, tr.endpos.z,
+		tr.plane.normal.x, tr.plane.normal.y, tr.plane.normal.z, classname);
+}
+
+//--------------------------------------------------------------------------------------------------------
+// Path walk audit
+//
+// The mesh can be fully connected and still contain links that a player sized hull cannot walk through,
+// which is exactly how bots end up wedged against geometry. This walks the A* result and sweep tests the
+// player hull between every pair of consecutive area centers, reporting the first segments that are blocked.
+//--------------------------------------------------------------------------------------------------------
+namespace NavConnectivity
+{
+	class CAuditSearch : public INavAStarSearch<CNavArea>
+	{
+	public:
+		bool Run(CNavArea* start, const Vector& goal)
+		{
+			Clear();
+			SetStart(start);
+			SetGoalPosition(goal);
+
+			auto gcost = [](CNavArea* area, CNavArea* fromArea, const CNavLadder* ladder, const NavOffMeshConnection* link, const CNavElevator* elevator) -> float {
+				if (fromArea == nullptr)
+				{
+					return 0.0f;
+				}
+
+				float cost = (area->GetCenter() - fromArea->GetCenter()).Length();
+
+				if (ladder != nullptr)
+				{
+					cost += 50.0f;
+				}
+
+				return cost;
+			};
+
+			auto hcost = [](CNavArea* area, const Vector& goalpos) -> float {
+				return (area->GetCenter() - goalpos).Length();
+			};
+
+			DoSearch(gcost, hcost);
+
+			return FoundPath();
+		}
+	};
+
+	// returns true if the hull can travel from a to b without being blocked
+	static bool AudithSegmentPass( CNavArea* a, CNavArea* b, float& outFraction, bool& outStartSolid )
+	{
+		Vector start = a->GetCenter();
+		Vector end = b->GetCenter();
+		start.z += 16.0f;
+		end.z += 16.0f;
+
+		Vector mins(-16.0f, -16.0f, 0.0f);
+		Vector maxs(16.0f, 16.0f, 72.0f);
+		trace_t tr;
+		trace::hull(start, end, mins, maxs, MASK_PLAYERSOLID, nullptr, COLLISION_GROUP_PLAYER_MOVEMENT, tr);
+
+		outFraction = tr.fraction;
+		outStartSolid = tr.startsolid;
+
+		if ( tr.startsolid )
+		{
+			return false;
+		}
+
+		return tr.fraction >= 0.95f;
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_audit, "Walks the A* path between two points and hull tests every segment. Usage: sm_navbot_nav_audit <x1> <y1> <z1> <x2> <y2> <z2>", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if ( args.ArgC() < 7 )
+	{
+		Msg("[NavAudit] usage: sm_navbot_nav_audit <x1> <y1> <z1> <x2> <y2> <z2> \n");
+		return;
+	}
+
+	Vector start(static_cast<float>(std::atof(args[1])), static_cast<float>(std::atof(args[2])), static_cast<float>(std::atof(args[3])));
+	Vector goal(static_cast<float>(std::atof(args[4])), static_cast<float>(std::atof(args[5])), static_cast<float>(std::atof(args[6])));
+
+	CNavArea* startarea = TheNavMesh->GetNearestNavArea(start, 512.0f);
+	CNavArea* goalarea = TheNavMesh->GetNearestNavArea(goal, 512.0f);
+
+	if ( startarea == nullptr || goalarea == nullptr )
+	{
+		Msg("[NavAudit] no nav area near %s point. \n", startarea == nullptr ? "start" : "goal");
+		return;
+	}
+
+	NavConnectivity::CAuditSearch search;
+
+	if ( !search.Run(startarea, goal) )
+	{
+		Msg("[NavAudit] NO PATH start=#%u goal=#%u \n", startarea->GetID(), goalarea->GetID());
+		return;
+	}
+
+	const std::vector<CNavArea*>& path = search.GetPath();
+	int bad = 0;
+	int total = 0;
+
+	for ( size_t i = 1; i < path.size(); i++ )
+	{
+		CNavArea* a = path[i - 1];
+		CNavArea* b = path[i];
+		float fraction = 0.0f;
+		bool startSolid = false;
+
+		total++;
+
+		if ( !NavConnectivity::AudithSegmentPass(a, b, fraction, startSolid) )
+		{
+			bad++;
+
+			const Vector& ca = a->GetCenter();
+			const Vector& cb = b->GetCenter();
+			Msg("[NavAudit] BLOCKED #%u <%.0f, %.0f, %.0f> -> #%u <%.0f, %.0f, %.0f> fraction=%.3f startsolid=%i \n",
+				a->GetID(), ca.x, ca.y, ca.z, b->GetID(), cb.x, cb.y, cb.z, fraction, startSolid ? 1 : 0);
+		}
+	}
+
+	Msg("[NavAudit] start=#%u goal=#%u segments=%i blocked=%i verdict=%s \n",
+		startarea->GetID(), goalarea->GetID(), total, bad, bad == 0 ? "CLEAR" : "OBSTRUCTED");
+}
+
+//--------------------------------------------------------------------------------------------------------
+// Hull-aware inter-island gap tools. A closed func_brush (nmo_suzhou's station_mainentrancedoor closes
+// itself on map spawn) can leave a zero-geometry gap that the generator linked through while the brush
+// was still open, so the plain closest-gap repair would happily bridge straight into a wall. These
+// commands hull test every candidate: a physically blocked gap is reported but never linked, while a
+// real passage the generator missed (the maintenance detour) still gets bridged.
+//--------------------------------------------------------------------------------------------------------
+struct NavIslandGap
+{
+	float gap = 0.0f;
+	float dz = 0.0f;
+	CNavArea* a = nullptr;
+	CNavArea* b = nullptr;
+	Vector pa;
+	Vector pb;
+};
+
+// Standing hull first (the common case), then the crouched hull for low passages the bots can duck
+// through. Returns 0 = blocked, 1 = standing pass, 2 = crouch pass.
+static int NavGapHullPass(const Vector& pa, const Vector& pb, float& outFraction)
+{
+	{
+		Vector start = pa;
+		Vector end = pb;
+		start.z += 16.0f;
+		end.z += 16.0f;
+		trace_t tr;
+		trace::hull(start, end, Vector(-16.0f, -16.0f, 0.0f), Vector(16.0f, 16.0f, 72.0f),
+			MASK_PLAYERSOLID, nullptr, COLLISION_GROUP_PLAYER_MOVEMENT, tr);
+		outFraction = tr.fraction;
+
+		if (!tr.startsolid && tr.fraction >= 0.95f)
+		{
+			return 1;
+		}
+	}
+
+	{
+		Vector start = pa;
+		Vector end = pb;
+		start.z += 1.0f;
+		end.z += 1.0f;
+		trace_t tr;
+		trace::hull(start, end, Vector(-16.0f, -16.0f, 0.0f), Vector(16.0f, 16.0f, 36.0f),
+			MASK_PLAYERSOLID, nullptr, COLLISION_GROUP_PLAYER_MOVEMENT, tr);
+		outFraction = tr.fraction;
+
+		if (!tr.startsolid && tr.fraction >= 0.95f)
+		{
+			return 2;
+		}
+	}
+
+	return 0;
+}
+
+static void NavCollectIslandGaps(const std::vector<CNavArea*>& areas, const std::vector<std::vector<int>>& groups,
+	size_t island, float maxgap, float maxdz, std::vector<NavIslandGap>& out)
+{
+	out.clear();
+
+	for (int ai : groups[island])
+	{
+		CNavArea* a = areas[static_cast<size_t>(ai)];
+
+		for (int bi : groups[0])
+		{
+			CNavArea* b = areas[static_cast<size_t>(bi)];
+
+			if (a == b)
+			{
+				continue;
+			}
+
+			NavIslandGap g;
+			g.a = a;
+			g.b = b;
+			g.gap = NavConnectivity::ClosestGap(a, b, g.pa, g.pb);
+			g.dz = fabsf(g.pa.z - g.pb.z);
+
+			if (g.gap <= maxgap && g.dz <= maxdz)
+			{
+				out.push_back(g);
+			}
+		}
+	}
+
+	std::sort(out.begin(), out.end(), [](const NavIslandGap& x, const NavIslandGap& y) {
+		return x.gap < y.gap;
+	});
+}
+
+CON_COMMAND_F(sm_navbot_nav_gaps, "Lists inter-island nav gaps with standing/crouch hull verdicts. Usage: sm_navbot_nav_gaps [maxgap=384] [maxdz=128] [limit=16]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if (!TheNavMesh->IsLoaded())
+	{
+		Msg("[NavGaps] no nav mesh is loaded. \n");
+		return;
+	}
+
+	float maxgap = 384.0f;
+	float maxdz = 128.0f;
+	int limit = 16;
+
+	if (args.ArgC() >= 2)
+	{
+		maxgap = static_cast<float>(std::atof(args[1]));
+	}
+
+	if (args.ArgC() >= 3)
+	{
+		maxdz = static_cast<float>(std::atof(args[2]));
+	}
+
+	if (args.ArgC() >= 4)
+	{
+		limit = std::atoi(args[3]);
+	}
+
+	std::vector<CNavArea*> areas;
+	NavConnectivity::CollectAreas(areas);
+
+	if (areas.empty())
+	{
+		Msg("[NavGaps] the nav mesh has no areas. \n");
+		return;
+	}
+
+	std::vector<std::vector<int>> groups;
+	NavConnectivity::BuildGroups(areas, groups);
+	Msg("[NavGaps] areas=%i islands=%i maxgap=%.0f maxdz=%.0f \n",
+		static_cast<int>(areas.size()), static_cast<int>(groups.size()), maxgap, maxdz);
+
+	std::vector<NavIslandGap> candidates;
+
+	for (size_t g = 1; g < groups.size() && g < 24; g++)
+	{
+		NavCollectIslandGaps(areas, groups, g, maxgap, maxdz, candidates);
+		Msg("[NavGaps] island#%i size=%i candidates=%i \n",
+			static_cast<int>(g), static_cast<int>(groups[g].size()), static_cast<int>(candidates.size()));
+
+		int shown = 0;
+
+		for (const NavIslandGap& cand : candidates)
+		{
+			if (shown >= limit)
+			{
+				break;
+			}
+
+			float fraction = 0.0f;
+			const int verdict = NavGapHullPass(cand.pa, cand.pb, fraction);
+			Msg("[NavGaps]   gap=%.1f dz=%.1f #%u <%.0f, %.0f, %.0f> -> #%u <%.0f, %.0f, %.0f> hull=%s fraction=%.3f \n",
+				cand.gap, cand.dz, cand.a->GetID(), cand.pa.x, cand.pa.y, cand.pa.z,
+				cand.b->GetID(), cand.pb.x, cand.pb.y, cand.pb.z,
+				verdict == 1 ? "PASS" : (verdict == 2 ? "PASS_CROUCH" : "BLOCKED"), fraction);
+			shown++;
+		}
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_bridge, "Bridges each island across its closest hull-tested PASSABLE gap (skips closed doors/walls). Usage: sm_navbot_nav_bridge [maxgap=384] [maxdz=128] [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if (!TheNavMesh->IsLoaded())
+	{
+		Msg("[NavBridge] no nav mesh is loaded. \n");
+		return;
+	}
+
+	float maxgap = 384.0f;
+	float maxdz = 128.0f;
+	bool save = false;
+
+	if (args.ArgC() >= 2)
+	{
+		maxgap = static_cast<float>(std::atof(args[1]));
+	}
+
+	if (args.ArgC() >= 3)
+	{
+		maxdz = static_cast<float>(std::atof(args[2]));
+	}
+
+	for (int i = 1; i < args.ArgC(); i++)
+	{
+		if (strcmp(args[i], "save") == 0)
+		{
+			save = true;
+		}
+	}
+
+	std::vector<CNavArea*> areas;
+	NavConnectivity::CollectAreas(areas);
+
+	if (areas.empty())
+	{
+		Msg("[NavBridge] the nav mesh has no areas. \n");
+		return;
+	}
+
+	// Explicit link mode: sm_navbot_nav_bridge link <idA> <idB> [save] connects two specific
+	// areas, for when the automatic smallest-gap pick leads somewhere A* cannot actually use
+	// (a hull-clear pocket fenced off by a func_nav_blocker, for example).
+	if (args.ArgC() >= 4 && strcmp(args[1], "link") == 0)
+	{
+		const unsigned int ida = static_cast<unsigned int>(std::atoi(args[2]));
+		const unsigned int idb = static_cast<unsigned int>(std::atoi(args[3]));
+		CNavArea* a = nullptr;
+		CNavArea* b = nullptr;
+
+		for (CNavArea* area : areas)
+		{
+			if (area->GetID() == ida)
+			{
+				a = area;
+			}
+
+			if (area->GetID() == idb)
+			{
+				b = area;
+			}
+		}
+
+		if (a == nullptr || b == nullptr)
+		{
+			Msg("[NavBridge] area not found: #%u%s #%u%s \n", ida, a == nullptr ? "(missing)" : "",
+				idb, b == nullptr ? "(missing)" : "");
+			return;
+		}
+
+		const NavDirType dir = NavConnectivity::DirTo(a->GetCenter(), b->GetCenter());
+		a->ConnectTo(b, dir);
+		b->ConnectTo(a, OppositeDirection(dir));
+
+		float fraction = 0.0f;
+		Vector pa;
+		Vector pb;
+		const float gap = NavConnectivity::ClosestGap(a, b, pa, pb);
+		const int verdict = NavGapHullPass(pa, pb, fraction);
+		Msg("[NavBridge] linked #%u -> #%u gap=%.1f hull=%s fraction=%.3f \n",
+			ida, idb, gap, verdict == 1 ? "PASS" : (verdict == 2 ? "PASS_CROUCH" : "BLOCKED"), fraction);
+
+		if (save)
+		{
+			Msg(TheNavMesh->Save() ? "[NavBridge] nav mesh saved. \n" : "[NavBridge] FAILED to save the nav mesh. \n");
+		}
+
+		return;
+	}
+
+	int bridged = 0;
+
+	// One bridge per iteration, then recompute the islands: a passage with several missing links
+	// gets them bridged one at a time, and the loop stops as soon as an iteration makes no progress.
+	for (int pass = 0; pass < 16; pass++)
+	{
+		std::vector<std::vector<int>> groups;
+		NavConnectivity::BuildGroups(areas, groups);
+
+		if (groups.size() <= 1)
+		{
+			break;
+		}
+
+		NavIslandGap best;
+		int bestVerdict = 0;
+		float bestFraction = 0.0f;
+		size_t bestIsland = 0;
+		bool found = false;
+		std::vector<NavIslandGap> candidates;
+
+		for (size_t g = 1; g < groups.size(); g++)
+		{
+			NavCollectIslandGaps(areas, groups, g, maxgap, maxdz, candidates);
+
+			for (const NavIslandGap& cand : candidates)
+			{
+				float fraction = 0.0f;
+				const int verdict = NavGapHullPass(cand.pa, cand.pb, fraction);
+
+				if (verdict > 0 && (!found || cand.gap < best.gap))
+				{
+					best = cand;
+					bestVerdict = verdict;
+					bestFraction = fraction;
+					bestIsland = g;
+					found = true;
+				}
+
+				// Candidates arrive gap-sorted, so the first passable one is this island's best.
+				if (verdict > 0)
+				{
+					break;
+				}
+			}
+
+			if (!found && !candidates.empty())
+			{
+				const NavIslandGap& worst = candidates[0];
+				Msg("[NavBridge] island#%i (size=%i) closest gap=%.1f is PHYSICALLY BLOCKED, skipping \n",
+					static_cast<int>(g), static_cast<int>(groups[g].size()), worst.gap);
+			}
+		}
+
+		if (!found)
+		{
+			Msg("[NavBridge] no passable gap within maxgap=%.0f maxdz=%.0f, stopping \n", maxgap, maxdz);
+			break;
+		}
+
+		const NavDirType dir = NavConnectivity::DirTo(best.a->GetCenter(), best.b->GetCenter());
+		best.a->ConnectTo(best.b, dir);
+		best.b->ConnectTo(best.a, OppositeDirection(dir));
+		bridged++;
+		Msg("[NavBridge] bridged island#%i gap=%.1f %s #%u <%.0f, %.0f, %.0f> -> #%u <%.0f, %.0f, %.0f> fraction=%.3f \n",
+			static_cast<int>(bestIsland), best.gap, bestVerdict == 2 ? "(crouch)" : "(standing)",
+			best.a->GetID(), best.pa.x, best.pa.y, best.pa.z,
+			best.b->GetID(), best.pb.x, best.pb.y, best.pb.z, bestFraction);
+	}
+
+	std::vector<std::vector<int>> after;
+	NavConnectivity::BuildGroups(areas, after);
+	Msg("[NavBridge] bridged=%i islands after: %i \n", bridged, static_cast<int>(after.size()));
+
+	for (size_t g = 0; g < after.size() && g < 24; g++)
+	{
+		Vector center(0.0f, 0.0f, 0.0f);
+
+		for (int i : after[g])
+		{
+			center += areas[static_cast<size_t>(i)]->GetCenter();
+		}
+
+		center /= static_cast<float>(after[g].size());
+		Msg("[NavBridge] island#%i size=%i center=<%.0f, %.0f, %.0f> \n",
+			static_cast<int>(g), static_cast<int>(after[g].size()), center.x, center.y, center.z);
+	}
+
+	if (save)
+	{
+		if (TheNavMesh->Save())
+		{
+			Msg("[NavBridge] nav mesh saved. \n");
+		}
+		else
+		{
+			Msg("[NavBridge] FAILED to save the nav mesh. \n");
+		}
+	}
+	else
+	{
+		Msg("[NavBridge] mesh not saved (pass \"save\" as an argument to persist). \n");
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------
+// Nav area removal by id, used to strip bogus areas (fence tops, wall crests) that a hull cannot stand on.
+//--------------------------------------------------------------------------------------------------------
+static void NavConnectivity_DisconnectFromMesh( CNavArea* target )
+{
+	CUtlVector<CNavArea*> refs;
+
+	FOR_EACH_VEC(TheNavAreas, it)
+	{
+		CNavArea* other = TheNavAreas[it];
+
+		if ( other == target )
+		{
+			continue;
+		}
+
+		bool isRef = false;
+
+		for ( int d = 0; d < NUM_DIRECTIONS && !isRef; d++ )
+		{
+			NavDirType dir = static_cast<NavDirType>(d);
+
+			if ( other->IsConnected(target, dir) )
+			{
+				isRef = true;
+				break;
+			}
+
+			const NavConnectVector* incoming = other->GetIncomingConnections(dir);
+			NavConnect connect;
+			connect.area = target;
+
+			if ( incoming != nullptr && incoming->Find(connect) != incoming->InvalidIndex() )
+			{
+				isRef = true;
+				break;
+			}
+		}
+
+		if ( isRef )
+		{
+			refs.AddToTail(other);
+		}
+	}
+
+	FOR_EACH_VEC(refs, i)
+	{
+		refs[i]->Disconnect(target);
+		target->Disconnect(refs[i]);
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_delete, "Deletes nav areas by id. Usage: sm_navbot_nav_delete <id> [id2] ... [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if ( args.ArgC() < 2 )
+	{
+		Msg("[NavDelete] usage: sm_navbot_nav_delete <id> [id2] ... [save] \n");
+		return;
+	}
+
+	bool save = false;
+	CUtlVector<CNavArea*> targets;
+
+	for ( int i = 1; i < args.ArgC(); i++ )
+	{
+		const char* token = args[i];
+
+		if ( V_stricmp(token, "save") == 0 )
+		{
+			save = true;
+			continue;
+		}
+
+		const unsigned int id = static_cast<unsigned int>(std::atoi(token));
+		CNavArea* area = TheNavMesh->GetNavAreaByID(id);
+
+		if ( area == nullptr )
+		{
+			Msg("[NavDelete] area #%u not found. \n", id);
+			continue;
+		}
+
+		if ( targets.Find(area) == targets.InvalidIndex() )
+		{
+			targets.AddToTail(area);
+		}
+	}
+
+	int removed = 0;
+
+	FOR_EACH_VEC(targets, i)
+	{
+		NavConnectivity_DisconnectFromMesh(targets[i]);
+		Msg("[NavDelete] removing area #%u \n", targets[i]->GetID());
+		TheNavMesh->RemoveAndDestroyArea(targets[i]);
+		removed++;
+	}
+
+	Msg("[NavDelete] removed %i areas, mesh now has %i areas. \n", removed, TheNavAreas.Count());
+
+	if ( save && removed > 0 )
+	{
+		if ( TheNavMesh->Save() )
+		{
+			Msg("[NavDelete] nav mesh saved. \n");
+		}
+		else
+		{
+			Msg("[NavDelete] WARNING: nav mesh save failed. \n");
+		}
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_unlink, "Removes the connection between two nav areas (both ways). Usage: sm_navbot_nav_unlink <idA> <idB> [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if ( args.ArgC() < 3 )
+	{
+		Msg("[NavUnlink] usage: sm_navbot_nav_unlink <idA> <idB> [save] \n");
+		return;
+	}
+
+	const unsigned int idA = static_cast<unsigned int>(std::atoi(args[1]));
+	const unsigned int idB = static_cast<unsigned int>(std::atoi(args[2]));
+	const bool save = args.ArgC() >= 4 && V_stricmp(args[3], "save") == 0;
+
+	CNavArea* a = TheNavMesh->GetNavAreaByID(idA);
+	CNavArea* b = TheNavMesh->GetNavAreaByID(idB);
+
+	if ( a == nullptr || b == nullptr )
+	{
+		Msg("[NavUnlink] area #%u %s, area #%u %s. \n", idA, a == nullptr ? "not found" : "ok", idB, b == nullptr ? "not found" : "ok");
+		return;
+	}
+
+	int removed = 0;
+
+	for ( int d = 0; d < NUM_DIRECTIONS; d++ )
+	{
+		NavDirType dir = static_cast<NavDirType>(d);
+
+		if ( a->IsConnected(b, dir) )
+		{
+			removed++;
+		}
+
+		if ( b->IsConnected(a, OppositeDirection(dir)) )
+		{
+			removed++;
+		}
+	}
+
+	a->Disconnect(b);
+	b->Disconnect(a);
+
+	Msg("[NavUnlink] %u <-> %u links removed=%i \n", idA, idB, removed);
+
+	if ( save )
+	{
+		if ( TheNavMesh->Save() )
+		{
+			Msg("[NavUnlink] nav mesh saved. \n");
+		}
+		else
+		{
+			Msg("[NavUnlink] WARNING: nav mesh save failed. \n");
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------
+// Standing room audit
+//
+// Sampled geometry can produce nav areas between a wall and a railing where a player sized hull does not
+// actually fit. The mesh looks connected, the A* happily routes through it, and the bot grinds against the
+// wall forever. This finds (and optionally strips) those areas.
+//--------------------------------------------------------------------------------------------------------
+class CNavWorldOnlyFilter : public ITraceFilter
+{
+public:
+	bool ShouldHitEntity(IHandleEntity* pEntity, int contentsMask) override
+	{
+		return false;
+	}
+
+	TraceType_t GetTraceType() const override
+	{
+		return TRACE_WORLD_ONLY;
+	}
+};
+
+CON_COMMAND_F(sm_navbot_nav_hullscan, "Tests every nav area for standing room. Usage: sm_navbot_nav_hullscan [remove] [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	bool remove = false;
+	bool markAvoid = false;
+	bool save = false;
+
+	for ( int i = 1; i < args.ArgC(); i++ )
+	{
+		if ( V_stricmp(args[i], "remove") == 0 )
+		{
+			remove = true;
+		}
+		else if ( V_stricmp(args[i], "avoid") == 0 )
+		{
+			markAvoid = true;
+		}
+		else if ( V_stricmp(args[i], "save") == 0 )
+		{
+			save = true;
+		}
+	}
+
+	CNavWorldOnlyFilter filter;
+	Vector mins(-16.0f, -16.0f, 0.0f);
+	Vector maxs(16.0f, 16.0f, 72.0f);
+	CUtlVector<CNavArea*> offenders;
+	int tested = 0;
+
+	FOR_EACH_VEC(TheNavAreas, it)
+	{
+		CNavArea* area = TheNavAreas[it];
+		const Vector& center = area->GetCenter();
+		const float halfX = area->GetSizeX() * 0.25f;
+		const float halfY = area->GetSizeY() * 0.25f;
+
+		// A single probe is not enough: a big convex area can legitimately have a building inside it, so the
+		// area is only flagged when none of its sample points has standing room.
+		const Vector samples[5] = {
+			Vector(center.x, center.y, center.z),
+			Vector(center.x - halfX, center.y - halfY, center.z),
+			Vector(center.x + halfX, center.y - halfY, center.z),
+			Vector(center.x - halfX, center.y + halfY, center.z),
+			Vector(center.x + halfX, center.y + halfY, center.z)
+		};
+
+		bool hasRoom = false;
+		bool centerHasRoom = false;
+		int sampleIndex = 0;
+
+		for ( const Vector& sample : samples )
+		{
+			Vector pos = sample;
+			pos.z += 2.0f;
+
+			trace_t tr;
+			Vector start = pos + Vector(0.0f, 0.0f, 1.0f);
+			trace::hull(start, pos, mins, maxs, MASK_PLAYERSOLID, &filter, tr);
+
+			if ( !tr.startsolid )
+			{
+				hasRoom = true;
+
+				if ( sampleIndex == 0 )
+				{
+					centerHasRoom = true;
+				}
+			}
+
+			sampleIndex++;
+		}
+
+		tested++;
+
+		// Bots walk the area centers (they are the path corners), so a thin ribbon whose center cannot hold
+		// the hull is a trap even if one of its edges happens to be clear.
+		const bool thin = MIN(area->GetSizeX(), area->GetSizeY()) < 40.0f;
+		const bool bad = !hasRoom || (!centerHasRoom && thin);
+
+		if ( bad )
+		{
+			offenders.AddToTail(area);
+
+			if ( !remove && offenders.Count() <= 40 )
+			{
+				Msg("[NavHullScan] NO STANDING ROOM #%u center=<%.0f, %.0f, %.0f> size=<%.0f, %.0f> center_ok=%i \n",
+					area->GetID(), center.x, center.y, center.z, area->GetSizeX(), area->GetSizeY(), centerHasRoom ? 1 : 0);
+			}
+		}
+	}
+
+	Msg("[NavHullScan] tested=%i no_standing_room=%i \n", tested, offenders.Count());
+
+	if ( markAvoid && offenders.Count() > 0 )
+	{
+		FOR_EACH_VEC(offenders, i)
+		{
+			offenders[i]->SetAttributes(offenders[i]->GetAttributes() | NAV_MESH_AVOID);
+		}
+
+		Msg("[NavHullScan] marked %i areas as AVOID. \n", offenders.Count());
+
+		if ( save )
+		{
+			if ( TheNavMesh->Save() )
+			{
+				Msg("[NavHullScan] nav mesh saved. \n");
+			}
+			else
+			{
+				Msg("[NavHullScan] WARNING: nav mesh save failed. \n");
+			}
+		}
+	}
+
+	if ( remove && offenders.Count() > 0 )
+	{
+		FOR_EACH_VEC(offenders, i)
+		{
+			NavConnectivity_DisconnectFromMesh(offenders[i]);
+			TheNavMesh->RemoveAndDestroyArea(offenders[i]);
+		}
+
+		Msg("[NavHullScan] removed %i areas, mesh now has %i areas. \n", offenders.Count(), TheNavAreas.Count());
+
+		if ( save )
+		{
+			if ( TheNavMesh->Save() )
+			{
+				Msg("[NavHullScan] nav mesh saved. \n");
+			}
+			else
+			{
+				Msg("[NavHullScan] WARNING: nav mesh save failed. \n");
+			}
+		}
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_save, "Saves the current nav mesh to disk.", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if ( TheNavMesh->Save() )
+	{
+		Msg("[NavSave] nav mesh saved. \n");
+	}
+	else
+	{
+		Msg("[NavSave] WARNING: nav mesh save failed. \n");
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_area_info, "Prints details about a nav area. Usage: sm_navbot_nav_area_info <id>", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	if ( args.ArgC() < 2 )
+	{
+		Msg("[NavAreaInfo] usage: sm_navbot_nav_area_info <id> \n");
+		return;
+	}
+
+	const unsigned int id = static_cast<unsigned int>(std::atoi(args[1]));
+	CNavArea* area = TheNavMesh->GetNavAreaByID(id);
+
+	if ( area == nullptr )
+	{
+		Msg("[NavAreaInfo] area #%u not found. \n", id);
+		return;
+	}
+
+	const Vector& center = area->GetCenter();
+	Msg("[NavAreaInfo] #%u center=<%.1f, %.1f, %.1f> size=<%.0f, %.0f> attrs=0x%x corners=%i \n",
+		area->GetID(), center.x, center.y, center.z, area->GetSizeX(), area->GetSizeY(),
+		area->GetAttributes(), (int)NUM_CORNERS);
+
+	for ( int d = 0; d < NUM_DIRECTIONS; d++ )
+	{
+		NavDirType dir = static_cast<NavDirType>(d);
+		const NavConnectVector* out = area->GetAdjacentAreas(dir);
+		const NavConnectVector* in = area->GetIncomingConnections(dir);
+
+		Msg("[NavAreaInfo]   %s out=%i in=%i", GetNavDirectionName(dir), out != nullptr ? out->Count() : 0, in != nullptr ? in->Count() : 0);
+
+		if ( out != nullptr )
+		{
+			for ( int i = 0; i < out->Count(); i++ )
+			{
+				Msg(" #%u", (*out)[i].area->GetID());
+			}
+		}
+
+		Msg(" \n");
+	}
 }

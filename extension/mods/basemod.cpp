@@ -508,7 +508,7 @@ bool CBaseMod::NPCCollector::operator()(int index, edict_t* edict, CBaseEntity* 
 {
 	if (entity)
 	{
-		ISensor::s_npcentities.emplace_back(entity);
+		ISensor::s_npcentities.emplace_back(edict);
 	}
 
 	return true;

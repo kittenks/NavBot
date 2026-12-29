@@ -1,0 +1,65 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_chinatown"
+
+	"dock_way_objective"
+	{
+		"order"	"100"
+		"kind"	"BREAK"
+		"boundary"	"dock_way_objective"
+		"candidates"	"obj_gate_lock"
+		"goal"	"-2616.0 880.0 80.0"
+		"radius"	"320"
+	}
+
+	"sewer_way_boundary"
+	{
+		"order"	"101"
+		"kind"	"USE"
+		"boundary"	"sewer_way_boundary"
+		"goal"	"-1248.0 -1184.0 64.0"
+		"radius"	"320"
+	}
+
+	"finale_boundary"
+	{
+		"order"	"102"
+		"kind"	"ESCAPE"
+		"boundary"	"finale_boundary"
+		"candidates"	"obj_finale_radio"
+		"goal"	"-956.0 2986.0 72.0"
+		"radius"	"320"
+	}
+
+	"subway_escape_boundary"
+	{
+		"order"	"103"
+		"kind"	"ESCAPE"
+		"boundary"	"subway_escape_boundary"
+		"candidates"	"ele_door_L"
+		"goal"	"-2704.0 -4880.0 -192.0"
+		"radius"	"320"
+	}
+
+	"ladder_dismount_boundary"
+	{
+		"order"	"104"
+		"kind"	"USE"
+		"boundary"	"ladder_dismount_boundary"
+		"candidates"	"ladder_dismount_brush"
+		"goal"	"224.0 -2208.0 184.0"
+		"radius"	"320"
+	}
+
+	"gate_scavenge_boundary"
+	{
+		"order"	"105"
+		"kind"	"USE"
+		"boundary"	"gate_scavenge_boundary"
+		"candidates"	"obj_scavenge_gen_start"
+		"goal"	"-1152.0 -4480.0 96.0"
+		"radius"	"320"
+	}
+
+}

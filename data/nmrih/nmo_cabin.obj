@@ -1,0 +1,112 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_cabin"
+
+	"boundary_obja"
+	{
+		"order"	"100"
+		"kind"	"USE"
+		"boundary"	"boundary_obja"
+		"candidates"	"obja_door1"
+		"goal"	"-496.0 136.0 152.3"
+		"radius"	"320"
+	}
+
+	"boundary_objb"
+	{
+		"order"	"101"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objb"
+		"goal"	"-1184.0 128.0 152.3"
+		"radius"	"320"
+	}
+
+	"boundary_objstart"
+	{
+		"order"	"0"
+		"kind"	"CARRY"
+		"boundary"	"boundary_objstart"
+		"goal"	"-969.7 -195.6 307.3"
+		"radius"	"320"
+	}
+
+	"boundary_objg"
+	{
+		"order"	"103"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objg"
+		"candidates"	"obj_g_lock"
+		"goal"	"-1136.0 816.0 0.3"
+		"radius"	"320"
+	}
+
+	"boundary_objf"
+	{
+		"order"	"104"
+		"kind"	"USE"
+		"boundary"	"boundary_objf"
+		"candidates"	"obj_f_objdoor"
+		"goal"	"-320.0 792.0 0.3"
+		"radius"	"320"
+	}
+
+	"boundary_obje"
+	{
+		"order"	"105"
+		"kind"	"BREAK"
+		"boundary"	"boundary_obje"
+		"candidates"	"obj_e_breakwall"
+		"goal"	"-311.3 377.0 1.3"
+		"radius"	"320"
+	}
+
+	"boundary_obji"
+	{
+		"order"	"106"
+		"kind"	"USE"
+		"boundary"	"boundary_obji"
+		"candidates"	"obj_i_radio"
+		"goal"	"-500.9 -46.1 10.2"
+		"radius"	"320"
+	}
+
+	"boundary_objh"
+	{
+		"order"	"107"
+		"kind"	"CARRY"
+		"boundary"	"boundary_objh"
+		"goal"	"-1386.8 733.6 -25.0"
+		"radius"	"320"
+	}
+
+	"boundary_objc"
+	{
+		"order"	"108"
+		"kind"	"USE"
+		"boundary"	"boundary_objc"
+		"goal"	"-474.0 956.0 152.3"
+		"radius"	"320"
+	}
+
+	"boundary_objd"
+	{
+		"order"	"109"
+		"kind"	"USE"
+		"boundary"	"boundary_objd"
+		"candidates"	"ele_door_R"
+		"goal"	"94.3 444.4 1.3"
+		"radius"	"320"
+	}
+
+	"boundary_objg_2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"boundary_objg_2"
+		"candidates"	"obj_g_door11"
+		"goal"	"-263.5 891.3 0.3"
+		"radius"	"320"
+	}
+
+}

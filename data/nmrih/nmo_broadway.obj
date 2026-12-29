@@ -1,0 +1,116 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_broadway"
+
+	"boundary_objc"
+	{
+		"order"	"100"
+		"kind"	"USE"
+		"boundary"	"boundary_objc"
+		"candidates"	"objc_door"
+		"goal"	"1896.0 -224.0 72.3"
+		"radius"	"320"
+	}
+
+	"boundary_objb"
+	{
+		"order"	"101"
+		"kind"	"USE"
+		"boundary"	"boundary_objb"
+		"candidates"	"obj_b_doorlock"
+		"goal"	"1392.0 -795.0 72.3"
+		"radius"	"320"
+	}
+
+	"boundary_objA"
+	{
+		"order"	"102"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objA"
+		"candidates"	"obj_a_lock"
+		"goal"	"1488.0 -120.0 72.3"
+		"radius"	"320"
+	}
+
+	"boundary_objg"
+	{
+		"order"	"103"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objg"
+		"candidates"	"obj_g_lock"
+		"goal"	"-560.0 -168.0 72.3"
+		"radius"	"320"
+	}
+
+	"boundary_objh"
+	{
+		"order"	"104"
+		"kind"	"USE"
+		"boundary"	"boundary_objh"
+		"candidates"	"obj_h_door"
+		"goal"	"-1375.6 369.8 277.0"
+		"radius"	"320"
+	}
+
+	"boundary_objd"
+	{
+		"order"	"105"
+		"kind"	"USE"
+		"boundary"	"boundary_objd"
+		"candidates"	"rotating_truckhood"
+		"goal"	"1888.0 -1808.0 80.3"
+		"radius"	"320"
+	}
+
+	"boundary_objb_1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"boundary_objb_1"
+		"candidates"	"obj_b_doorlock_1"
+		"goal"	"322.0 -208.0 72.3"
+		"radius"	"320"
+	}
+
+	"boundary_objd1"
+	{
+		"order"	"1"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objd1"
+		"candidates"	"obj_d_lock"
+		"goal"	"-695.0 -932.2 72.3"
+		"radius"	"320"
+	}
+
+	"obj_i_welder"
+	{
+		"order"	"108"
+		"kind"	"CARRY"
+		"boundary"	"obj_i_welder"
+		"candidates"	"neardockgate"
+		"goal"	"652.0 -930.0 133.0"
+		"radius"	"320"
+	}
+
+	"boundary_objf"
+	{
+		"order"	"109"
+		"kind"	"USE"
+		"boundary"	"boundary_objf"
+		"candidates"	"obj_f_button"
+		"goal"	"-622.0 634.0 76.0"
+		"radius"	"320"
+	}
+
+	"boundary_obje"
+	{
+		"order"	"110"
+		"kind"	"USE"
+		"boundary"	"boundary_obje"
+		"candidates"	"obj_e_bardoor"
+		"goal"	"570.0 260.0 72.0"
+		"radius"	"320"
+	}
+
+}

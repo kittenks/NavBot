@@ -1,0 +1,161 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_toxtethdark"
+
+	"boundary_objA"
+	{
+		"order"	"100"
+		"kind"	"CARRY"
+		"boundary"	"boundary_objA"
+		"goal"	"-488.0 -2072.0 88.0"
+		"radius"	"320"
+	}
+
+	"boundary_objh"
+	{
+		"order"	"101"
+		"kind"	"USE"
+		"boundary"	"boundary_objh"
+		"candidates"	"obj_finale_radio"
+		"goal"	"357.7 -11292.1 292.3"
+		"radius"	"320"
+	}
+
+	"boundary_objd"
+	{
+		"order"	"102"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objd"
+		"candidates"	"toxteth_2nd_wall"
+		"goal"	"-915.5 -7707.7 128.3"
+		"radius"	"320"
+	}
+
+	"boundary_objC"
+	{
+		"order"	"103"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objC"
+		"candidates"	"toxteth_objc_xpolwall"
+		"goal"	"-1085.8 -3281.3 80.3"
+		"radius"	"320"
+	}
+
+	"boundary_objB"
+	{
+		"order"	"104"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objB"
+		"goal"	"-803.9 -2075.6 80.3"
+		"radius"	"320"
+	}
+
+	"boundary_objf"
+	{
+		"order"	"105"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objf"
+		"goal"	"-871.3 -9726.4 128.3"
+		"radius"	"320"
+	}
+
+	"boundary_objE"
+	{
+		"order"	"106"
+		"kind"	"USE"
+		"boundary"	"boundary_objE"
+		"candidates"	"asda_door"
+		"goal"	"-1179.8 -10272.6 288.3"
+		"radius"	"320"
+	}
+
+	"boundary_objJ"
+	{
+		"order"	"107"
+		"kind"	"USE"
+		"boundary"	"boundary_objJ"
+		"candidates"	"door_obja1"
+		"goal"	"-539.9 -2746.4 80.3"
+		"radius"	"320"
+	}
+
+	"boundary_objI"
+	{
+		"order"	"108"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objI"
+		"goal"	"-804.0 -2091.7 80.3"
+		"radius"	"320"
+	}
+
+	"boundary_objk"
+	{
+		"order"	"109"
+		"kind"	"USE"
+		"boundary"	"boundary_objk"
+		"candidates"	"obj_gate_wheel"
+		"goal"	"-919.3 -6781.9 -431.7"
+		"radius"	"320"
+	}
+
+	"boundary_objL"
+	{
+		"order"	"110"
+		"kind"	"USE"
+		"boundary"	"boundary_objL"
+		"candidates"	"chapel_fuzz"
+		"goal"	"-867.7 -6947.0 120.3"
+		"radius"	"320"
+	}
+
+	"boundary_objm"
+	{
+		"order"	"111"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objm"
+		"candidates"	"toxteth_manhole_objK"
+		"goal"	"-1029.7 -2259.2 72.3"
+		"radius"	"320"
+	}
+
+	"boundary_objg_3"
+	{
+		"order"	"3"
+		"kind"	"USE"
+		"boundary"	"boundary_objg_3"
+		"candidates"	"objg_door"
+		"goal"	"480.0 -11172.0 294.0"
+		"radius"	"320"
+	}
+
+	"boundary_objg_2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"boundary_objg_2"
+		"candidates"	"objg_door"
+		"goal"	"480.0 -11164.0 294.0"
+		"radius"	"320"
+	}
+
+	"boundary_objg"
+	{
+		"order"	"114"
+		"kind"	"USE"
+		"boundary"	"boundary_objg"
+		"candidates"	"objg_door"
+		"goal"	"478.0 -11154.0 294.0"
+		"radius"	"320"
+	}
+
+	"boundary_objz"
+	{
+		"order"	"115"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objz"
+		"goal"	"-894.0 -2666.0 80.0"
+		"radius"	"320"
+	}
+
+}

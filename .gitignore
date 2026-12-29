@@ -6,6 +6,8 @@
 *.lo
 *.o
 *.obj
+# NMRiH per-map objective tables (KeyValues text, not compiled objects)
+!data/nmrih/*.obj
 
 # Precompiled Headers
 *.gch

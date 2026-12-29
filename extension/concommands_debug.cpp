@@ -9,6 +9,7 @@
 #include <navmesh/nav_area.h>
 #include <navmesh/nav_mesh.h>
 #include <navmesh/nav_pathfind.h>
+#include <bot/basebot_pathcost.h>
 #include <navmesh/nav_trace.h>
 #include <sdkports/debugoverlay_shared.h>
 #include <sdkports/sdk_ehandle.h>
@@ -2213,3 +2214,254 @@ CON_COMMAND_F(sm_navbot_debug_potentially_visible, "Highlight potentially visibl
 }
 
 #endif // EXT_DEBUG
+
+// --- Generic datamap state dump -------------------------------------------------
+// SourcePawn's GetEntProp only resolves names present in its own gamedata. NMRiH keeps its round
+// state as datamap members that SourceMod cannot name ("Property m_iState not found"), so the
+// extension reads the values straight out of entity memory instead.
+static void DumpStateField(CBaseEntity* entity, typedescription_t* td)
+{
+	if (entity == nullptr || td == nullptr || td->externalName == nullptr)
+	{
+		return;
+	}
+
+	const char* name = td->externalName;
+	const char* base = reinterpret_cast<const char*>(entity);
+	const int offset = static_cast<int>(td->fieldOffset[0]);
+
+	switch (td->fieldType)
+	{
+	case FIELD_INTEGER:
+		META_CONPRINTF("[DUMP]   %-34s int    %i \n", name, *reinterpret_cast<const int*>(base + offset));
+		break;
+	case FIELD_BOOLEAN:
+		META_CONPRINTF("[DUMP]   %-34s bool   %i \n", name, *reinterpret_cast<const bool*>(base + offset) ? 1 : 0);
+		break;
+	case FIELD_SHORT:
+		META_CONPRINTF("[DUMP]   %-34s short  %i \n", name, static_cast<int>(*reinterpret_cast<const short*>(base + offset)));
+		break;
+	case FIELD_CHARACTER:
+		META_CONPRINTF("[DUMP]   %-34s char   %i \n", name, static_cast<int>(*reinterpret_cast<const char*>(base + offset)));
+		break;
+	case FIELD_FLOAT:
+		META_CONPRINTF("[DUMP]   %-34s float  %g \n", name, *reinterpret_cast<const float*>(base + offset));
+		break;
+	case FIELD_STRING:
+	{
+		string_t str = *reinterpret_cast<const string_t*>(base + offset);
+		META_CONPRINTF("[DUMP]   %-34s string \"%s\" \n", name, STRING(str));
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+CON_COMMAND_F(sm_navbot_debug_dump_state, "Dumps datamap int/bool/float/string fields of the entities whose classname contains a substring.", FCVAR_CHEAT | FCVAR_GAMEDLL)
+{
+	DECLARE_COMMAND_ARGS;
+
+	if (args.ArgC() < 2)
+	{
+		META_CONPRINT("[SM] Usage: sm_navbot_debug_dump_state <classname substring> [field substring] \n");
+		return;
+	}
+
+	const char* classfilter = args[1];
+	const char* fieldfilter = args.ArgC() >= 3 ? args[2] : "";
+	int matched = 0;
+
+	for (int i = 0; i < gpGlobals->maxEntities; i++)
+	{
+		edict_t* edict = gamehelpers->EdictOfIndex(i);
+
+		if (edict == nullptr || edict->IsFree() || edict->GetIServerEntity() == nullptr)
+		{
+			continue;
+		}
+
+		const char* cls = gamehelpers->GetEntityClassname(edict);
+
+		if (cls == nullptr || V_stristr(cls, classfilter) == nullptr)
+		{
+			continue;
+		}
+
+		CBaseEntity* entity = edict->GetIServerEntity()->GetBaseEntity();
+
+		if (entity == nullptr)
+		{
+			continue;
+		}
+
+		datamap_t* map = gamehelpers->GetDataMap(entity);
+
+		if (map == nullptr)
+		{
+			continue;
+		}
+
+		matched++;
+		META_CONPRINTF("[DUMP] #%i %s (datamap \"%s\") \n", i, cls, map->dataClassName);
+
+		while (map != nullptr)
+		{
+			for (int f = 0; f < map->dataNumFields; f++)
+			{
+				typedescription_t* td = &map->dataDesc[f];
+
+				if (td->externalName == nullptr)
+				{
+					continue;
+				}
+
+				if ((td->flags & (FTYPEDESC_INPUT | FTYPEDESC_OUTPUT)) != 0)
+				{
+					continue;
+				}
+
+				if (fieldfilter[0] != '\0' && V_stristr(td->externalName, fieldfilter) == nullptr)
+				{
+					continue;
+				}
+
+				DumpStateField(entity, td);
+			}
+
+			map = map->baseMap;
+		}
+	}
+
+	META_CONPRINTF("[DUMP] matched %i entities (class \"%s\", field \"%s\") \n", matched, classfilter, fieldfilter);
+}
+
+// --- Raw gamerules memory dump --------------------------------------------------
+// The nmrih_objective_gamerules entity is a bare CBaseEntity proxy (its datamap only contains
+// CBaseEntity members), so the round state lives in the CGameRules object itself. Read it through
+// the SDKTOOLS gamerules pointer and print raw ints/floats so the real state field can be located
+// without guessing a datamap name.
+CON_COMMAND_F(sm_navbot_debug_gamerules_raw, "Dumps raw int/float values at byte offsets of the CGameRules object.", FCVAR_CHEAT | FCVAR_GAMEDLL)
+{
+	DECLARE_COMMAND_ARGS;
+
+	if (args.ArgC() < 3)
+	{
+		META_CONPRINT("[SM] Usage: sm_navbot_debug_gamerules_raw <start byte offset> <count> [int|float|byte] \n");
+		return;
+	}
+
+	void* pGameRules = g_pSDKTools->GetGameRules();
+
+	if (pGameRules == nullptr)
+	{
+		META_CONPRINT("[DUMP] gamerules pointer is null! \n");
+		return;
+	}
+
+	const int start = atoi(args[1]);
+	const int count = atoi(args[2]);
+	const char* mode = args.ArgC() >= 4 ? args[3] : "int";
+	const char* base = reinterpret_cast<const char*>(pGameRules);
+
+	META_CONPRINTF("[DUMP] gamerules=%p start=%i count=%i mode=%s \n", pGameRules, start, count, mode);
+
+	for (int i = 0; i < count; i++)
+	{
+		const int offset = start + i * 4;
+
+		if (V_strcmp(mode, "float") == 0)
+		{
+			META_CONPRINTF("[DUMP]   +%04i  float  %g \n", offset, *reinterpret_cast<const float*>(base + offset));
+		}
+		else if (V_strcmp(mode, "byte") == 0)
+		{
+			META_CONPRINTF("[DUMP]   +%04i  byte   %i \n", offset, static_cast<int>(*reinterpret_cast<const unsigned char*>(base + offset)));
+		}
+		else
+		{
+			META_CONPRINTF("[DUMP]   +%04i  int    %i \n", offset, *reinterpret_cast<const int*>(base + offset));
+		}
+	}
+}
+
+CON_COMMAND_F(sm_navbot_debug_nav_path, "Tests nav mesh connectivity from a bot to a world position.", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	DECLARE_COMMAND_ARGS;
+
+	if (args.ArgC() < 5)
+	{
+		META_CONPRINT("[SM] Usage: sm_navbot_debug_nav_path <bot index> <x> <y> <z> \n");
+		return;
+	}
+
+	CBaseBot* bot = extmanager->GetBotByIndex(atoi(args[1]));
+
+	if (bot == nullptr)
+	{
+		META_CONPRINT("[SM] Invalid bot index! \n");
+		return;
+	}
+
+	if (TheNavMesh == nullptr || !TheNavMesh->IsLoaded())
+	{
+		META_CONPRINT("[SM] Nav mesh is not loaded! \n");
+		return;
+	}
+
+	const Vector start = bot->GetAbsOrigin();
+	const Vector end(atof(args[2]), atof(args[3]), atof(args[4]));
+	CNavArea* startArea = TheNavMesh->GetNearestNavArea(start, 512.0f);
+	CNavArea* endArea = TheNavMesh->GetNearestNavArea(end, 512.0f);
+
+	META_CONPRINTF("[NAVPG] bot#%i start=<%.1f %.1f %.1f> startArea=%u end=<%.1f %.1f %.1f> endArea=%u \n",
+		bot->GetIndex(), start.x, start.y, start.z, startArea != nullptr ? startArea->GetID() : 0U,
+		end.x, end.y, end.z, endArea != nullptr ? endArea->GetID() : 0U);
+
+	if (startArea == nullptr || endArea == nullptr)
+	{
+		return;
+	}
+
+	CBaseBotPathCost cost(bot);
+	CNavArea* closestArea = nullptr;
+	bool found = NavAreaBuildPath(startArea, endArea, &end, cost, &closestArea);
+
+	int count = 0;
+	const CNavArea* last = closestArea;
+
+	for (const CNavArea* area = closestArea; area != nullptr; area = area->GetParent())
+	{
+		count++;
+		last = area;
+
+		if (area == startArea)
+		{
+			break;
+		}
+	}
+
+	META_CONPRINTF("[NAVPG] found=%d areas=%d closest=<%.1f %.1f %.1f> closestID=%u \n",
+		found ? 1 : 0, count,
+		last != nullptr ? last->GetCenter().x : 0.0f,
+		last != nullptr ? last->GetCenter().y : 0.0f,
+		last != nullptr ? last->GetCenter().z : 0.0f,
+		last != nullptr ? last->GetID() : 0U);
+
+	{
+		int printed = 0;
+
+		for (const CNavArea* area = closestArea; area != nullptr && printed < 80; area = area->GetParent())
+		{
+			const Vector& c = area->GetCenter();
+			META_CONPRINTF("[NAVPG]   #%02i area=%u center=<%.1f %.1f %.1f> size=<%.0f %.0f> \n",
+				printed, area->GetID(), c.x, c.y, c.z, area->GetSizeX(), area->GetSizeY());
+			printed++;
+
+			if (area == startArea)
+			{
+				break;
+			}
+		}
+	}
+}

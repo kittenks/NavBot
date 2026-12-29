@@ -73,4 +73,9 @@
 	{
 		"game"		"pf2"
 	}
+	// No More Room in Hell
+	"game.nmrih.txt"
+	{
+		"game"		"nmrih"
+	}
 }

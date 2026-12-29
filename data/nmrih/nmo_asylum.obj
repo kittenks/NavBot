@@ -1,0 +1,204 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_asylum"
+
+	"Objective_Med_Key"
+	{
+		"order"	"100"
+		"kind"	"CARRY"
+		"boundary"	"Objective_Med_Key"
+		"goal"	"-2483.5 3633.0 -547.0"
+		"radius"	"320"
+	}
+
+	"Objective_StandBack"
+	{
+		"order"	"101"
+		"kind"	"BREAK"
+		"boundary"	"Objective_StandBack"
+		"candidates"	"Bucket_Set"
+		"goal"	"-982.0 567.0 -416.0"
+		"radius"	"320"
+	}
+
+	"Objective_Lobby_NoWeld"
+	{
+		"order"	"102"
+		"kind"	"USE"
+		"boundary"	"Objective_Lobby_NoWeld"
+		"goal"	"-996.0 4169.0 -571.0"
+		"radius"	"320"
+	}
+
+	"Objective_Summon_Alt2"
+	{
+		"order"	"2"
+		"kind"	"BREAK"
+		"boundary"	"Objective_Summon_Alt2"
+		"candidates"	"Bucket_Set"
+		"goal"	"-982.0 566.0 -398.0"
+		"radius"	"320"
+	}
+
+	"Objective_Drop"
+	{
+		"order"	"104"
+		"kind"	"USE"
+		"boundary"	"Objective_Drop"
+		"goal"	"-1016.0 3408.0 -357.0"
+		"radius"	"320"
+	}
+
+	"Objective_Attic_Goto"
+	{
+		"order"	"105"
+		"kind"	"BREAK"
+		"boundary"	"Objective_Attic_Goto"
+		"goal"	"1129.0 2308.5 -357.0"
+		"radius"	"320"
+	}
+
+	"Objective_Traverse"
+	{
+		"order"	"106"
+		"kind"	"CARRY"
+		"boundary"	"Objective_Traverse"
+		"goal"	"1267.0 4252.0 -555.0"
+		"radius"	"320"
+	}
+
+	"Objective_Lobby_1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"Objective_Lobby_1"
+		"goal"	"-996.0 4169.0 -587.0"
+		"radius"	"320"
+	}
+
+	"Objective_Evac"
+	{
+		"order"	"108"
+		"kind"	"ESCAPE"
+		"boundary"	"Objective_Evac"
+		"goal"	"-995.0 -434.0 -654.0"
+		"radius"	"320"
+	}
+
+	"Objective_Attic"
+	{
+		"order"	"109"
+		"kind"	"CARRY"
+		"boundary"	"Objective_Attic"
+		"goal"	"1134.0 1998.0 -619.0"
+		"radius"	"320"
+	}
+
+	"Objective_Intro"
+	{
+		"order"	"110"
+		"kind"	"CARRY"
+		"boundary"	"Objective_Intro"
+		"goal"	"-1087.0 3244.0 -719.0"
+		"radius"	"320"
+	}
+
+	"Objective_Welder"
+	{
+		"order"	"111"
+		"kind"	"CARRY"
+		"boundary"	"Objective_Welder"
+		"candidates"	"Vent3"
+		"goal"	"221.0 3869.0 -587.0"
+		"radius"	"320"
+	}
+
+	"Objective_Room_Key"
+	{
+		"order"	"112"
+		"kind"	"CARRY"
+		"boundary"	"Objective_Room_Key"
+		"candidates"	"Supply_door"
+		"goal"	"-2487.0 3575.0 -543.0"
+		"radius"	"320"
+	}
+
+	"Objective_Power"
+	{
+		"order"	"113"
+		"kind"	"USE"
+		"boundary"	"Objective_Power"
+		"goal"	"-2542.0 3946.0 -537.0"
+		"radius"	"320"
+	}
+
+	"Objective_Court"
+	{
+		"order"	"114"
+		"kind"	"MOVETO"
+		"boundary"	"Objective_Court"
+		"goal"	"-984.0 892.0 -528.0"
+		"radius"	"320"
+	}
+
+	"Objective_Bomb"
+	{
+		"order"	"115"
+		"kind"	"BREAK"
+		"boundary"	"Objective_Bomb"
+		"candidates"	"Bomb_BreakWood"
+		"goal"	"-990.0 3524.0 -567.0"
+		"radius"	"320"
+	}
+
+	"Objective_Key_Water"
+	{
+		"order"	"116"
+		"kind"	"CARRY"
+		"boundary"	"Objective_Key_Water"
+		"goal"	"-2483.0 3613.0 -547.0"
+		"radius"	"320"
+	}
+
+	"Objective_Drain"
+	{
+		"order"	"117"
+		"kind"	"USE"
+		"boundary"	"Objective_Drain"
+		"candidates"	"ValveRotate"
+		"goal"	"-3146.0 3290.0 -724.0"
+		"radius"	"320"
+	}
+
+	"Objective_Summon_Alt1"
+	{
+		"order"	"1"
+		"kind"	"BREAK"
+		"boundary"	"Objective_Summon_Alt1"
+		"candidates"	"Bucket_Set"
+		"goal"	"-982.0 566.0 -455.0"
+		"radius"	"320"
+	}
+
+	"Objective_Summon"
+	{
+		"order"	"119"
+		"kind"	"BREAK"
+		"boundary"	"Objective_Summon"
+		"candidates"	"Bucket_Set"
+		"goal"	"-982.0 566.0 -479.0"
+		"radius"	"320"
+	}
+
+	"Objective_Defend"
+	{
+		"order"	"120"
+		"kind"	"DEFEND"
+		"boundary"	"Objective_Defend"
+		"candidates"	"Bucket_Set"
+		"goal"	"-982.0 567.0 -436.0"
+		"radius"	"320"
+	}
+
+}

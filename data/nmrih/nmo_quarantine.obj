@@ -1,0 +1,146 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_quarantine"
+
+	"obj_enter_sewer"
+	{
+		"order"	"100"
+		"kind"	"USE"
+		"boundary"	"obj_enter_sewer"
+		"goal"	"-2896.0 3472.0 0.0"
+		"radius"	"320"
+	}
+
+	"obj_enter_inner_quarantine"
+	{
+		"order"	"101"
+		"kind"	"USE"
+		"boundary"	"obj_enter_inner_quarantine"
+		"candidates"	"obj_deepquarantinegate"
+		"goal"	"-1712.0 7488.0 48.0"
+		"radius"	"320"
+	}
+
+	"obj_use_radio"
+	{
+		"order"	"102"
+		"kind"	"USE"
+		"boundary"	"obj_use_radio"
+		"goal"	"-2492.0 5928.4 -362.0"
+		"radius"	"320"
+	}
+
+	"obj_close_gate"
+	{
+		"order"	"103"
+		"kind"	"USE"
+		"boundary"	"obj_close_gate"
+		"goal"	"-3248.0 11040.0 32.0"
+		"radius"	"320"
+	}
+
+	"obj_activate_siren"
+	{
+		"order"	"104"
+		"kind"	"USE"
+		"boundary"	"obj_activate_siren"
+		"goal"	"-709.0 6921.4 1.2"
+		"radius"	"320"
+	}
+
+	""
+	{
+		"order"	"105"
+		"kind"	"USE"
+		"boundary"	""
+		"goal"	"-2368.0 3712.0 48.0"
+		"radius"	"320"
+	}
+
+	"obj_sewer_get_key"
+	{
+		"order"	"106"
+		"kind"	"CARRY"
+		"boundary"	"obj_sewer_get_key"
+		"candidates"	"sewerdoor_obje_2a"
+		"goal"	"-2688.0 5168.0 -240.0"
+		"radius"	"320"
+	}
+
+	"obj_leave_spawn"
+	{
+		"order"	"107"
+		"kind"	"BREAK"
+		"boundary"	"obj_leave_spawn"
+		"goal"	"175.0 1530.0 61.0"
+		"radius"	"320"
+	}
+
+	"obj_dig_gravesite"
+	{
+		"order"	"108"
+		"kind"	"BREAK"
+		"boundary"	"obj_dig_gravesite"
+		"candidates"	"obj_gascanister1"
+		"goal"	"-1440.0 1392.0 64.0"
+		"radius"	"320"
+	}
+
+	"obj_leave_sewer"
+	{
+		"order"	"109"
+		"kind"	"USE"
+		"boundary"	"obj_leave_sewer"
+		"goal"	"-2240.0 6736.0 16.0"
+		"radius"	"320"
+	}
+
+	"obj_get_wheel"
+	{
+		"order"	"110"
+		"kind"	"CARRY"
+		"boundary"	"obj_get_wheel"
+		"goal"	"-960.0 5744.0 -400.0"
+		"radius"	"320"
+	}
+
+	"obj_fillup_generator_turnon"
+	{
+		"order"	"111"
+		"kind"	"USE"
+		"boundary"	"obj_fillup_generator_turnon"
+		"candidates"	"gc_dummy"
+		"goal"	"-1536.0 2496.0 48.0"
+		"radius"	"320"
+	}
+
+	"obj_get_walkie"
+	{
+		"order"	"112"
+		"kind"	"CARRY"
+		"boundary"	"obj_get_walkie"
+		"goal"	"-2482.0 5928.4 -362.0"
+		"radius"	"320"
+	}
+
+	"obj_wait_for_door"
+	{
+		"order"	"113"
+		"kind"	"DEFEND"
+		"boundary"	"obj_wait_for_door"
+		"candidates"	"obj_gen_start"
+		"goal"	"-1552.0 2496.0 48.0"
+		"radius"	"320"
+	}
+
+	"obj_survive_2mins"
+	{
+		"order"	"2"
+		"kind"	"DEFEND"
+		"boundary"	"obj_survive_2mins"
+		"goal"	"-721.4 6917.6 1.2"
+		"radius"	"320"
+	}
+
+}

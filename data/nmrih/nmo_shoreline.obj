@@ -1,0 +1,249 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_shoreline"
+
+	"obj_UnlockGarage(Elec)_boundary"
+	{
+		"order"	"100"
+		"kind"	"USE"
+		"boundary"	"obj_UnlockGarage(Elec)_boundary"
+		"candidates"	"wrld_garage_MetalDoor2"
+		"goal"	"-1176.0 1184.0 128.0"
+		"radius"	"320"
+	}
+
+	"obj_RadioFindBattery_boundary"
+	{
+		"order"	"101"
+		"kind"	"CARRY"
+		"boundary"	"obj_RadioFindBattery_boundary"
+		"candidates"	"obj_RadioFindBattery_item"
+		"goal"	"-1416.0 1624.0 400.0"
+		"radius"	"320"
+	}
+
+	"obj_CellarToCourtyard_boundary"
+	{
+		"order"	"102"
+		"kind"	"MOVETO"
+		"boundary"	"obj_CellarToCourtyard_boundary"
+		"goal"	"-1904.0 0.0 728.0"
+		"radius"	"320"
+	}
+
+	"obj_WatersideExplosive_boundary"
+	{
+		"order"	"103"
+		"kind"	"BREAK"
+		"boundary"	"obj_WatersideExplosive_boundary"
+		"candidates"	"obj_StartBreakPlanks_breakable"
+		"goal"	"-1376.0 240.0 272.0"
+		"radius"	"320"
+	}
+
+	"obj_UnlockBasementExit_boundary"
+	{
+		"order"	"104"
+		"kind"	"ESCAPE"
+		"boundary"	"obj_UnlockBasementExit_boundary"
+		"candidates"	"wrld_cabin_MetalDoor1"
+		"goal"	"-792.0 512.0 344.0"
+		"radius"	"320"
+	}
+
+	"obj_StartGo_boundary"
+	{
+		"order"	"0"
+		"kind"	"MOVETO"
+		"boundary"	"obj_StartGo_boundary"
+		"goal"	"-3900.0 35.0 376.0"
+		"radius"	"320"
+	}
+
+	"obj_CellarToMainyard_boundary"
+	{
+		"order"	"106"
+		"kind"	"BREAK"
+		"boundary"	"obj_CellarToMainyard_boundary"
+		"candidates"	"obj_StartUnlockCellar_padlock"
+		"goal"	"-2400.0 920.0 0.0"
+		"radius"	"320"
+	}
+
+	"obj_Flare_boundary"
+	{
+		"order"	"107"
+		"kind"	"BREAK"
+		"boundary"	"obj_Flare_boundary"
+		"candidates"	"obj_Flare_item_physbox"
+		"goal"	"-176.0 -88.0 488.0"
+		"radius"	"320"
+	}
+
+	"obj_CellarToCabin(Elec)_boundary"
+	{
+		"order"	"108"
+		"kind"	"USE"
+		"boundary"	"obj_CellarToCabin(Elec)_boundary"
+		"candidates"	"wrld_cellar_MetalDoor"
+		"goal"	"-1376.0 584.0 16.0"
+		"radius"	"320"
+	}
+
+	"obj_DisableElec_boundary"
+	{
+		"order"	"109"
+		"kind"	"USE"
+		"boundary"	"obj_DisableElec_boundary"
+		"candidates"	"obj_DisableElec_buttonrot"
+		"goal"	"-1525.0 1276.0 128.0"
+		"radius"	"320"
+	}
+
+	"obj_WatersideToCabin_boundary"
+	{
+		"order"	"110"
+		"kind"	"CARRY"
+		"boundary"	"obj_WatersideToCabin_boundary"
+		"goal"	"212.0 640.0 276.0"
+		"radius"	"320"
+	}
+
+	"obj_WatersideToCabin(Door)_boundary"
+	{
+		"order"	"111"
+		"kind"	"USE"
+		"boundary"	"obj_WatersideToCabin(Door)_boundary"
+		"goal"	"212.0 640.0 324.0"
+		"radius"	"320"
+	}
+
+	"obj_VanBattery_boundary"
+	{
+		"order"	"112"
+		"kind"	"CARRY"
+		"boundary"	"obj_VanBattery_boundary"
+		"candidates"	"wrld_swatvan_helper"
+		"goal"	"-2239.0 2164.0 210.0"
+		"radius"	"320"
+	}
+
+	"obj_StartUnlockCellar_boundary"
+	{
+		"order"	"0"
+		"kind"	"USE"
+		"boundary"	"obj_StartUnlockCellar_boundary"
+		"candidates"	"wrld_CellarDoor_helper"
+		"goal"	"-2400.0 1088.0 136.0"
+		"radius"	"320"
+	}
+
+	"obj_CallExtraction_boundary"
+	{
+		"order"	"114"
+		"kind"	"ESCAPE"
+		"boundary"	"obj_CallExtraction_boundary"
+		"candidates"	"obj_RadioFindBattery_item"
+		"goal"	"-1416.0 1624.0 416.0"
+		"radius"	"320"
+	}
+
+	"obj_FindTheRadio_boundary"
+	{
+		"order"	"115"
+		"kind"	"CARRY"
+		"boundary"	"obj_FindTheRadio_boundary"
+		"goal"	"-1456.0 864.0 376.0"
+		"radius"	"320"
+	}
+
+	"obj_GarageToLaundry_boundary"
+	{
+		"order"	"116"
+		"kind"	"CARRY"
+		"boundary"	"obj_GarageToLaundry_boundary"
+		"candidates"	"wrld_waterside_MetalDoor2_DoorLeft"
+		"goal"	"-588.0 432.0 176.0"
+		"radius"	"320"
+	}
+
+	"obj_UnlockBasementExit(Alt)_boundary"
+	{
+		"order"	"117"
+		"kind"	"ESCAPE"
+		"boundary"	"obj_UnlockBasementExit(Alt)_boundary"
+		"candidates"	"wrld_cabin_MetalDoor1"
+		"goal"	"-792.0 512.0 376.0"
+		"radius"	"320"
+	}
+
+	"obj_StartGo(Alt)_boundary"
+	{
+		"order"	"0"
+		"kind"	"MOVETO"
+		"boundary"	"obj_StartGo(Alt)_boundary"
+		"goal"	"-3900.0 35.0 392.0"
+		"radius"	"320"
+	}
+
+	"obj_CellarToCabin_boundary"
+	{
+		"order"	"119"
+		"kind"	"USE"
+		"boundary"	"obj_CellarToCabin_boundary"
+		"candidates"	"wrld_cellar_MetalDoor"
+		"goal"	"-1376.0 600.0 16.0"
+		"radius"	"320"
+	}
+
+	"obj_DestroyGarageDoor_boundary"
+	{
+		"order"	"120"
+		"kind"	"BREAK"
+		"boundary"	"obj_DestroyGarageDoor_boundary"
+		"candidates"	"wrld_OpenableRollup"
+		"goal"	"-1032.0 1592.0 136.0"
+		"radius"	"320"
+	}
+
+	"obj_GarageToCabin_boundary"
+	{
+		"order"	"121"
+		"kind"	"CARRY"
+		"boundary"	"obj_GarageToCabin_boundary"
+		"candidates"	"wrld_cabin_MetalDoor1"
+		"goal"	"-792.0 512.0 304.0"
+		"radius"	"320"
+	}
+
+	"obj_GoUpRoute_boundary"
+	{
+		"order"	"122"
+		"kind"	"MOVETO"
+		"boundary"	"obj_GoUpRoute_boundary"
+		"goal"	"-992.0 80.0 552.0"
+		"radius"	"320"
+	}
+
+	"obj_StartBreakPlanks_boundary"
+	{
+		"order"	"0"
+		"kind"	"BREAK"
+		"boundary"	"obj_StartBreakPlanks_boundary"
+		"candidates"	"obj_StartBreakPlanks_breakable"
+		"goal"	"-1232.0 240.0 352.0"
+		"radius"	"320"
+	}
+
+	"obj_CellarToCabin(Alt)_boundary"
+	{
+		"order"	"124"
+		"kind"	"USE"
+		"boundary"	"obj_CellarToCabin(Alt)_boundary"
+		"candidates"	"wrld_cellar_MetalDoor"
+		"goal"	"-1376.0 600.0 64.0"
+		"radius"	"320"
+	}
+
+}

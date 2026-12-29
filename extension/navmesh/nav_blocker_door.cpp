@@ -131,6 +131,15 @@ void CDoorNavBlocker::PrintDebugInfo() const
 void CDoorNavBlocker::UpdateDoor()
 {
 	CBaseEntity* door = m_door.Get();
+
+	// The handle can point to an entity that no longer exists (or never resolved).
+	// NMRiH maps have doors that are removed/replaced during round setup, so bail out instead of dereferencing NULL.
+	if (door == nullptr)
+	{
+		m_door.Term();
+		return;
+	}
+
 	AddDoorAreas(door);
 
 	if (m_areas.empty())
@@ -340,6 +349,11 @@ void CDoorNavBlocker::CheckButtons(const std::vector<CBaseEntity*>& buttons)
 
 void CDoorNavBlocker::AddDoorAreas(CBaseEntity* door)
 {
+	if (door == nullptr)
+	{
+		return;
+	}
+
 	Extent doorExtent{ door };
 	// some doors are hanging and don't touch the ground, expand the lower bounds up to crouch height
 	doorExtent.lo.z -= navgenparams->human_crouch_height + 1.0f;

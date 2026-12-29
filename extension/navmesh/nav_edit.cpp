@@ -4182,7 +4182,17 @@ void CNavMesh::RemoveAndDestroyArea(CNavArea* area)
 {
 	TheNavAreas.FindAndRemove(area);
 	TheNavMesh->OnEditDestroyNotify(area);
-	TheNavMesh->DestroyArea(area);
+	// Detach from the spatial grid and the ID hash table as well: those are only
+	// cleaned up by ~CNavArea, and GetNearestNavArea walks the grid every tick.
+	TheNavMesh->RemoveNavArea(area);
+
+	// The object itself is intentionally leaked rather than deleted. Bots keep
+	// raw CNavArea pointers (current area, last known area, path nodes, patrol
+	// goals) with no destruction callback - ForEachActor notification is still
+	// commented out in ~CNavArea - so freeing the memory here crashed the server
+	// on the very next tick: access violation calling through the freed object's
+	// vtable (eip=0xFEEEFEEE) after sm_navbot_nav_delete. The area is fully
+	// detached above, so the leftover block is inert until the process exits.
 }
 
 void CNavMesh::RemoveAndDestroyLadder(CNavLadder* ladder)

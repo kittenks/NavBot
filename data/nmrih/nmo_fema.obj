@@ -1,0 +1,297 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_fema"
+
+	"ukaeg"
+	{
+		"order"	"100"
+		"kind"	"USE"
+		"boundary"	"ukaeg"
+		"candidates"	"emdr"
+		"goal"	"32.4 495.2 -92.2"
+		"radius"	"320"
+	}
+
+	"prime_napalm_cannisters"
+	{
+		"order"	"101"
+		"kind"	"USE"
+		"boundary"	"prime_napalm_cannisters"
+		"goal"	"720.0 -310.5 -71.5"
+		"radius"	"320"
+	}
+
+	"coqd"
+	{
+		"order"	"102"
+		"kind"	"USE"
+		"boundary"	"coqd"
+		"candidates"	"qdaa"
+		"goal"	"1505.5 -1468.6 -136.8"
+		"radius"	"320"
+	}
+
+	"laddr"
+	{
+		"order"	"103"
+		"kind"	"BREAK"
+		"boundary"	"laddr"
+		"goal"	"997.3 -1184.0 -10.6"
+		"radius"	"320"
+	}
+
+	"ukcas2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"ukcas2"
+		"candidates"	"vblc"
+		"goal"	"-2014.0 2074.6 -92.8"
+		"radius"	"320"
+	}
+
+	"pumpgas"
+	{
+		"order"	"105"
+		"kind"	"USE"
+		"boundary"	"pumpgas"
+		"goal"	"-584.6 -2899.8 99.5"
+		"radius"	"320"
+	}
+
+	"pmp22"
+	{
+		"order"	"22"
+		"kind"	"ESCAPE"
+		"boundary"	"pmp22"
+		"candidates"	"exctractzone1"
+		"goal"	"-177.2 -3409.1 100.2"
+		"radius"	"320"
+	}
+
+	"uwtrllo"
+	{
+		"order"	"107"
+		"kind"	"MOVETO"
+		"boundary"	"uwtrllo"
+		"goal"	"-156.0 2128.0 -129.8"
+		"radius"	"320"
+	}
+
+	"pbmv"
+	{
+		"order"	"108"
+		"kind"	"USE"
+		"boundary"	"pbmv"
+		"goal"	"880.3 360.7 -93.0"
+		"radius"	"320"
+	}
+
+	"ubcdrf"
+	{
+		"order"	"109"
+		"kind"	"BREAK"
+		"boundary"	"ubcdrf"
+		"candidates"	"tb"
+		"goal"	"5005.0 -618.4 -444.5"
+		"radius"	"320"
+	}
+
+	"dctld"
+	{
+		"order"	"110"
+		"kind"	"USE"
+		"boundary"	"dctld"
+		"candidates"	"wtt"
+		"goal"	"3696.0 3137.0 -91.0"
+		"radius"	"320"
+	}
+
+	"lvitc"
+	{
+		"order"	"111"
+		"kind"	"USE"
+		"boundary"	"lvitc"
+		"candidates"	"vic"
+		"goal"	"-1193.9 -2405.6 147.2"
+		"radius"	"320"
+	}
+
+	"svttsd"
+	{
+		"order"	"112"
+		"kind"	"USE"
+		"boundary"	"svttsd"
+		"candidates"	"suptrn"
+		"goal"	"-1851.8 -3506.4 116.8"
+		"radius"	"320"
+	}
+
+	"ukcas"
+	{
+		"order"	"113"
+		"kind"	"USE"
+		"boundary"	"ukcas"
+		"goal"	"-633.0 -219.0 -81.7"
+		"radius"	"320"
+	}
+
+	"ukcacd"
+	{
+		"order"	"114"
+		"kind"	"USE"
+		"boundary"	"ukcacd"
+		"candidates"	"vaccdor"
+		"goal"	"-588.1 -43.7 -69.1"
+		"radius"	"320"
+	}
+
+	"dvl"
+	{
+		"order"	"115"
+		"kind"	"USE"
+		"boundary"	"dvl"
+		"candidates"	"bodor"
+		"goal"	"186.0 -1322.0 -69.9"
+		"radius"	"320"
+	}
+
+	"rsdc"
+	{
+		"order"	"116"
+		"kind"	"CARRY"
+		"boundary"	"rsdc"
+		"goal"	"-2251.3 -2795.6 -96.4"
+		"radius"	"320"
+	}
+
+	"ubcborf"
+	{
+		"order"	"117"
+		"kind"	"BREAK"
+		"boundary"	"ubcborf"
+		"candidates"	"pgb"
+		"goal"	"2771.6 2238.8 -137.8"
+		"radius"	"320"
+	}
+
+	"uwtrll"
+	{
+		"order"	"118"
+		"kind"	"USE"
+		"boundary"	"uwtrll"
+		"candidates"	"ld"
+		"goal"	"2987.8 910.3 -440.2"
+		"radius"	"320"
+	}
+
+	"uchtog"
+	{
+		"order"	"119"
+		"kind"	"USE"
+		"boundary"	"uchtog"
+		"candidates"	"mrb"
+		"goal"	"816.1 3147.0 -68.8"
+		"radius"	"320"
+	}
+
+	"botl"
+	{
+		"order"	"120"
+		"kind"	"USE"
+		"boundary"	"botl"
+		"candidates"	"cplxdor1a"
+		"goal"	"-39.3 685.3 -83.9"
+		"radius"	"320"
+	}
+
+	"ubrr"
+	{
+		"order"	"121"
+		"kind"	"USE"
+		"boundary"	"ubrr"
+		"candidates"	"bilbut"
+		"goal"	"-1921.2 1989.0 -54.8"
+		"radius"	"320"
+	}
+
+	"uktug"
+	{
+		"order"	"122"
+		"kind"	"USE"
+		"boundary"	"uktug"
+		"candidates"	"eg2"
+		"goal"	"1353.7 -2275.6 142.4"
+		"radius"	"320"
+	}
+
+	"ebsb"
+	{
+		"order"	"123"
+		"kind"	"USE"
+		"boundary"	"ebsb"
+		"goal"	"-170.0 965.0 -106.3"
+		"radius"	"320"
+	}
+
+	"rcrr"
+	{
+		"order"	"124"
+		"kind"	"USE"
+		"boundary"	"rcrr"
+		"candidates"	"rbutton"
+		"goal"	"1978.0 254.0 -104.2"
+		"radius"	"320"
+	}
+
+	"objective33"
+	{
+		"order"	"33"
+		"kind"	"USE"
+		"boundary"	"objective33"
+		"candidates"	"micbutton"
+		"goal"	"-1156.9 -2154.7 147.9"
+		"radius"	"320"
+	}
+
+	"objective_32"
+	{
+		"order"	"32"
+		"kind"	"USE"
+		"boundary"	"objective_32"
+		"candidates"	"csedoor"
+		"goal"	"-1423.9 -2331.0 105.2"
+		"radius"	"320"
+	}
+
+	"break_door"
+	{
+		"order"	"127"
+		"kind"	"BREAK"
+		"boundary"	"break_door"
+		"candidates"	"drbrker"
+		"goal"	"-1752.8 -2657.7 -84.0"
+		"radius"	"320"
+	}
+
+	"rccn"
+	{
+		"order"	"128"
+		"kind"	"USE"
+		"boundary"	"rccn"
+		"candidates"	"rld"
+		"goal"	"1886.5 112.8 -98.5"
+		"radius"	"320"
+	}
+
+	"asp"
+	{
+		"order"	"129"
+		"kind"	"MOVETO"
+		"boundary"	"asp"
+		"goal"	"1215.9 291.3 -85.6"
+		"radius"	"320"
+	}
+
+}

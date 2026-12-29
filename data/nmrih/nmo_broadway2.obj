@@ -1,0 +1,271 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_broadway2"
+
+	"boundary_objC_4"
+	{
+		"order"	"4"
+		"kind"	"USE"
+		"boundary"	"boundary_objC_4"
+		"goal"	"-2048.0 -1120.0 424.2"
+		"radius"	"320"
+	}
+
+	"boundary_objC_3"
+	{
+		"order"	"3"
+		"kind"	"USE"
+		"boundary"	"boundary_objC_3"
+		"candidates"	"cleo_alley8d"
+		"goal"	"-1450.0 -875.0 113.0"
+		"radius"	"320"
+	}
+
+	"boundary_objD_2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"boundary_objD_2"
+		"goal"	"-988.0 -1599.0 525.0"
+		"radius"	"320"
+	}
+
+	"boundary_objC_2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"boundary_objC_2"
+		"goal"	"-841.0 -1599.0 16.2"
+		"radius"	"320"
+	}
+
+	"boundary_objC_1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"boundary_objC_1"
+		"candidates"	"objc_d1"
+		"goal"	"-1049.0 -1471.0 16.2"
+		"radius"	"320"
+	}
+
+	"boundary_objB_3"
+	{
+		"order"	"3"
+		"kind"	"CARRY"
+		"boundary"	"boundary_objB_3"
+		"goal"	"-2427.0 -708.0 24.6"
+		"radius"	"320"
+	}
+
+	"boundary_objB_2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"boundary_objB_2"
+		"candidates"	"cind2"
+		"goal"	"-628.0 -1237.0 24.6"
+		"radius"	"320"
+	}
+
+	"boundary_objB_1"
+	{
+		"order"	"1"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objB_1"
+		"goal"	"-623.0 -918.0 24.6"
+		"radius"	"320"
+	}
+
+	"boundary_objA"
+	{
+		"order"	"108"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objA"
+		"candidates"	"obj_a_lock"
+		"goal"	"-842.0 676.3 64.2"
+		"radius"	"320"
+	}
+
+	"boundary_objI_1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"boundary_objI_1"
+		"candidates"	"objid"
+		"goal"	"-1490.0 -4280.0 24.2"
+		"radius"	"320"
+	}
+
+	"boundary_objG_2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"boundary_objG_2"
+		"candidates"	"o1w_fd2_m"
+		"goal"	"-787.8 -2242.0 24.6"
+		"radius"	"320"
+	}
+
+	"boundary_objJ_1"
+	{
+		"order"	"1"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objJ_1"
+		"candidates"	"propp_obj_d_dummy"
+		"goal"	"145.0 -3615.0 31.1"
+		"radius"	"320"
+	}
+
+	"boundary_objH_1"
+	{
+		"order"	"1"
+		"kind"	"MOVETO"
+		"boundary"	"boundary_objH_1"
+		"goal"	"-1288.0 -3216.0 24.2"
+		"radius"	"320"
+	}
+
+	"boundary_objG_1"
+	{
+		"order"	"1"
+		"kind"	"MOVETO"
+		"boundary"	"boundary_objG_1"
+		"goal"	"-1476.0 -2817.0 66.0"
+		"radius"	"320"
+	}
+
+	"boundary_objF_1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"boundary_objF_1"
+		"goal"	"-1119.0 -2198.0 27.0"
+		"radius"	"320"
+	}
+
+	"boundary_objE_4"
+	{
+		"order"	"4"
+		"kind"	"USE"
+		"boundary"	"boundary_objE_4"
+		"goal"	"-2044.0 -1289.0 424.2"
+		"radius"	"320"
+	}
+
+	"boundary_objE_3"
+	{
+		"order"	"3"
+		"kind"	"USE"
+		"boundary"	"boundary_objE_3"
+		"candidates"	"rotating_objg"
+		"goal"	"-1544.0 -1281.0 384.0"
+		"radius"	"320"
+	}
+
+	"boundary_objE_2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"boundary_objE_2"
+		"goal"	"-2098.0 -1225.0 81.0"
+		"radius"	"320"
+	}
+
+	"boundary_objD_1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"boundary_objD_1"
+		"candidates"	"Objd2a"
+		"goal"	"-2318.0 -1011.1 16.2"
+		"radius"	"320"
+	}
+
+	"boundary_objE_1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"boundary_objE_1"
+		"goal"	"-2060.0 -1238.0 20.0"
+		"radius"	"320"
+	}
+
+	"boundary_objm2"
+	{
+		"order"	"2"
+		"kind"	"MOVETO"
+		"boundary"	"boundary_objm2"
+		"goal"	"-3103.0 -1157.0 29.0"
+		"radius"	"320"
+	}
+
+	"boundary_objm"
+	{
+		"order"	"121"
+		"kind"	"USE"
+		"boundary"	"boundary_objm"
+		"candidates"	"ext_trig"
+		"goal"	"-2177.8 -4291.5 24.2"
+		"radius"	"320"
+	}
+
+	"boundary_objR"
+	{
+		"order"	"122"
+		"kind"	"USE"
+		"boundary"	"boundary_objR"
+		"candidates"	"o2w_fd2_m"
+		"goal"	"-3525.0 -2209.0 34.0"
+		"radius"	"320"
+	}
+
+	"boundary_objP"
+	{
+		"order"	"123"
+		"kind"	"USE"
+		"boundary"	"boundary_objP"
+		"candidates"	"tanktrig"
+		"goal"	"-2770.8 -2002.1 144.2"
+		"radius"	"320"
+	}
+
+	"boundary_objQ"
+	{
+		"order"	"124"
+		"kind"	"MOVETO"
+		"boundary"	"boundary_objQ"
+		"goal"	"-1288.0 -3200.0 24.6"
+		"radius"	"320"
+	}
+
+	"boundary_objO"
+	{
+		"order"	"125"
+		"kind"	"BREAK"
+		"boundary"	"boundary_objO"
+		"candidates"	"sewlock"
+		"goal"	"-4123.0 -1400.0 -159.8"
+		"radius"	"320"
+	}
+
+	"boundary_objT"
+	{
+		"order"	"126"
+		"kind"	"MOVETO"
+		"boundary"	"boundary_objT"
+		"goal"	"-1288.0 -3184.0 25.0"
+		"radius"	"320"
+	}
+
+	"boundary_objS"
+	{
+		"order"	"127"
+		"kind"	"CARRY"
+		"boundary"	"boundary_objS"
+		"goal"	"-3032.0 -528.0 325.0"
+		"radius"	"320"
+	}
+
+}

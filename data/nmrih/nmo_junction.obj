@@ -1,0 +1,114 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_junction"
+
+	"Finale_boundry"
+	{
+		"order"	"100"
+		"kind"	"ESCAPE"
+		"boundary"	"Finale_boundry"
+		"candidates"	"extracion_door2"
+		"goal"	"-4303.0 11660.1 -667.4"
+		"radius"	"320"
+	}
+
+	"boundary_marketfront"
+	{
+		"order"	"101"
+		"kind"	"BREAK"
+		"boundary"	"boundary_marketfront"
+		"candidates"	"market_glass"
+		"goal"	"-3122.8 270.2 8.3"
+		"radius"	"320"
+	}
+
+	"market_alarm_boundry"
+	{
+		"order"	"102"
+		"kind"	"USE"
+		"boundary"	"market_alarm_boundry"
+		"candidates"	"market_alarm_button"
+		"goal"	"-3362.3 1193.5 76.0"
+		"radius"	"320"
+	}
+
+	"blow_open_apartment"
+	{
+		"order"	"103"
+		"kind"	"BREAK"
+		"boundary"	"blow_open_apartment"
+		"candidates"	"Apartment_door"
+		"goal"	"-5144.9 745.5 -46.1"
+		"radius"	"320"
+	}
+
+	"radio1_objective_use"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"radio1_objective_use"
+		"candidates"	"radio1_help_button"
+		"goal"	"-4952.0 1395.0 61.4"
+		"radius"	"320"
+	}
+
+	"obj_i_welder"
+	{
+		"order"	"105"
+		"kind"	"CARRY"
+		"boundary"	"obj_i_welder"
+		"candidates"	"neardockgate"
+		"goal"	"-2925.0 2460.0 68.0"
+		"radius"	"320"
+	}
+
+	"boundary_pshop_fence"
+	{
+		"order"	"106"
+		"kind"	"USE"
+		"boundary"	"boundary_pshop_fence"
+		"candidates"	"pshop_fence_door_parent"
+		"goal"	"-1687.0 2334.0 8.2"
+		"radius"	"320"
+	}
+
+	"boundary_pshop_door"
+	{
+		"order"	"107"
+		"kind"	"USE"
+		"boundary"	"boundary_pshop_door"
+		"candidates"	"pshop_fence_lock"
+		"goal"	"-1705.5 2302.1 15.3"
+		"radius"	"320"
+	}
+
+	"boundry_office"
+	{
+		"order"	"108"
+		"kind"	"BREAK"
+		"boundary"	"boundry_office"
+		"goal"	"-387.4 2818.0 201.0"
+		"radius"	"320"
+	}
+
+	"find_key_basement"
+	{
+		"order"	"109"
+		"kind"	"CARRY"
+		"boundary"	"find_key_basement"
+		"candidates"	"door_celler"
+		"goal"	"-953.5 10898.7 -569.6"
+		"radius"	"320"
+	}
+
+	"Street_door_boundry"
+	{
+		"order"	"110"
+		"kind"	"USE"
+		"boundary"	"Street_door_boundry"
+		"goal"	"-4410.4 -388.1 17.0"
+		"radius"	"320"
+	}
+
+}

@@ -1151,6 +1151,15 @@ namespace UtilHelpers::gamedata
 	 * @return True if the offset was found, false otherwise.
 	 */
 	bool GetOffset(SourceMod::IGameConfig* main, SourceMod::IGameConfig* backup, int& offset, const std::string_view& name, const bool error = true);
+
+	/**
+	 * @brief Looks up a virtual function table SLOT INDEX (not a byte offset) from gamedata.
+	 * @param[in] name Primary offset key (navbot.games first, then sdkhooks.games / sdktools.games).
+	 * @param[in] backupName Optional alternate key for community gamedata (e.g. "Use" for "StartUsing").
+	 * @return Validated slot index in [0, 1024), or -1 if missing/invalid. Callers must
+	 *         disable the call rather than fall back to a hardcoded slot (avoids crashes).
+	 */
+	int GetVTableSlot(const char* name, const char* backupName = nullptr);
 }
 
 /**

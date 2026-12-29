@@ -270,7 +270,7 @@ const CBotWeapon* IInventory::GetOrCreateWeaponOfEntity(CBaseEntity* weapon)
 	CBaseEntity* owner = nullptr;
 	CBaseBot* me = GetBot<CBaseBot>();
 
-	entprops->GetEntPropEnt(weapon, Prop_Send, "m_hOwner", nullptr, &owner);
+	owner = entprops->GetHandlePropEntitySafe(weapon, "m_hOwner");
 
 	if (owner != me->GetEntity())
 	{
@@ -298,8 +298,7 @@ void IInventory::BuildInventory()
 
 	m_cachedActiveWeapon = nullptr;
 
-	// array CHandle<CBaseEntity> weapons[MAX_WEAPONS]
-	CHandle<CBaseEntity>* myweapons = entprops->GetCachedDataPtr<CHandle<CBaseEntity>>(GetBot()->GetEntity(), CEntPropUtils::CacheIndex::CBASECOMBATCHARACTER_MYWEAPONS);
+	CBaseEntity* botEnt = GetBot()->GetEntity();
 
 #ifdef EXT_DEBUG
 	{
@@ -336,7 +335,7 @@ void IInventory::BuildInventory()
 
 	for (std::size_t i = 0; i < arraylength; i++)
 	{
-		CBaseEntity* weapon = myweapons[i].Get();
+		CBaseEntity* weapon = entprops->GetHandlePropEntitySafe(botEnt, "m_hMyWeapons", static_cast<int>(i));
 
 		if (weapon == nullptr)
 		{
@@ -406,7 +405,7 @@ void IInventory::SelectBestWeapon()
 		}
 
 		CBaseEntity* pWeapon = weapon->GetEntity();
-		CBaseEntity* owner = entprops->GetCachedDataPtr<CHandle<CBaseEntity>>(pWeapon, CEntPropUtils::CacheIndex::CBASECOMBATWEAPON_OWNER)->Get();
+		CBaseEntity* owner = entprops->GetHandlePropEntitySafe(pWeapon, "m_hOwner");
 
 		// I must be the weapon's owner
 		if (bot->GetEntity() != owner)
@@ -556,7 +555,7 @@ void IInventory::SelectBestWeaponForBreakables(const bool force)
 		}
 
 		CBaseEntity* pWeapon = weapon->GetEntity();
-		CBaseEntity* owner = entprops->GetCachedDataPtr<CHandle<CBaseEntity>>(pWeapon, CEntPropUtils::CacheIndex::CBASECOMBATWEAPON_OWNER)->Get();
+		CBaseEntity* owner = entprops->GetHandlePropEntitySafe(pWeapon, "m_hOwner");
 
 		// I must be the weapon's owner
 		if (bot->GetEntity() != owner)
@@ -638,7 +637,7 @@ void IInventory::SelectBestHitscanWeapon(const bool meleeIsHitscan)
 		}
 
 		CBaseEntity* pWeapon = weapon->GetEntity();
-		CBaseEntity* owner = entprops->GetCachedDataPtr<CHandle<CBaseEntity>>(pWeapon, CEntPropUtils::CacheIndex::CBASECOMBATWEAPON_OWNER)->Get();
+		CBaseEntity* owner = entprops->GetHandlePropEntitySafe(pWeapon, "m_hOwner");
 
 		// I must be the weapon's owner
 		if (bot->GetEntity() != owner)
@@ -834,7 +833,7 @@ void IInventory::RemoveInvalidWeapons()
 			return true; // NULL weapon entity
 		}
 
-		CBaseEntity* owner = entprops->GetCachedDataPtr<CHandle<CBaseEntity>>(pWeapon, CEntPropUtils::CacheIndex::CBASECOMBATWEAPON_OWNER)->Get();
+		CBaseEntity* owner = entprops->GetHandlePropEntitySafe(pWeapon, "m_hOwner");
 
 		if (owner != me->GetEntity())
 		{

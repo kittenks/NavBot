@@ -65,7 +65,10 @@ public:
 	 */
 	void UpdateSeeMeStatus(bool status) { m_theyseeme = status; }
 	// true if the given entity is stored on this handle
-	bool IsEntity(CBaseEntity* entity) const { return m_handle.Get() == entity; }
+	// NOTE: resolve through GetEntitySafe, not the raw handle - NMRiH handle
+	// serials are incompatible with SDK2013 CBaseHandle::Get() (broken handle
+	// made UpdateKnownEntity append duplicate entries every call).
+	bool IsEntity(CBaseEntity* entity) const { return GetEntitySafe() == entity; }
 
 	inline bool WasLastKnownPositionSeen() const { return m_lkpwasseen; }
 	inline void MarkLastKnownPositionAsSeen() { m_lkpwasseen = true; }
@@ -84,9 +87,12 @@ public:
 	// Returns true this known entity can also see the bot, false otherwise.
 	bool CanTheySeeMe() const { return m_theyseeme; }
 
-	edict_t* GetEdict() const { return m_handle.ToEdict(); }
-	CBaseEntity* GetEntity() const { return m_handle.Get(); }
-	int GetIndex() const { return m_handle.GetEntryIndex(); }
+	// Returns the actual entity pointer, falling back to the stored base entity helper
+	// when the handle is invalid (e.g. NMRiH NPCs whose GetRefEHandle() is broken).
+	CBaseEntity* GetEntitySafe() const;
+	CBaseEntity* GetEntity() const { return GetEntitySafe(); }
+	int GetIndex() const { return m_handle.IsValid() ? m_handle.GetEntryIndex() : m_baseent.GetIndex(); }
+	edict_t* GetEdict() const { return m_handle.IsValid() ? m_handle.ToEdict() : m_baseent.GetEdict(); }
 	const std::string& GetEntityClassname() const { return m_classname; }
 	bool IsPlayer() const { return m_player != nullptr; }
 	// Returns the player instance, NULL if this Known Entity is not a player entity
@@ -126,8 +132,10 @@ private:
 	bool m_lkpwasseen; // Last known position was seen by the bot
 	bool m_theyseeme; // This entity is also looking at the bot's direction.
 	CBaseExtPlayer* m_player; // Extension player if a player
-	entities::HBaseEntity m_baseent; // Base entity helper
-	
+	entities::HBaseEntity m_baseent; // Base entity helper (may be invalid for NMRiH NPCs)
+	CBaseEntity* m_rawEnt{nullptr}; // Raw CBaseEntity* fallback (always valid while entity exists)
+	int m_entityIndex{-1}; // Entity index at construction time (safe lookup via ReferenceToEntity)
+
 	void Init();
 };
 

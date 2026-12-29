@@ -25,7 +25,7 @@ public:
 
 	static inline std::array<byte, MAX_MAP_CLUSTERS / 8> s_pvs{};
 	static constexpr float UPDATE_SHARED_MEMORY_FREQ = 2.0f; // frequency of shared memory updates
-	static inline std::vector<CHandle<CBaseEntity>> s_npcentities{}; // vector of NPC entities the bot should care about
+	static inline std::vector<edict_t*> s_npcentities{}; // vector of NPC edicts the bot should care about
 
 	// Setups PVS for a given bot.
 	static void SetupPVS(CBaseBot* bot);
@@ -374,7 +374,27 @@ protected:
 	// Faster version of AddKnownEntity. (Does not check for duplicates).
 	CKnownEntity* FastAddKnownEntity(CBaseEntity* entity)
 	{
+		// Never build a known entity out of a NULL pointer: the handle would be invalid
+		// and every later query (classname / origin) would dereference nothing.
+		if (entity == nullptr)
+		{
+			return nullptr;
+		}
+
 		CKnownEntity& known = m_knownlist.emplace_back(entity);
+
+		// Temporary NMRiH diagnostic: log if handle is invalid right after creation.
+		static int s_invalidCount = 0;
+		if (!known.IsValid())
+		{
+			s_invalidCount++;
+			if (s_invalidCount <= 10)
+			{
+				META_CONPRINTF("[NMRiH FASTADD DIAG] invalid known entity! entity=%p classname=%s\n",
+					entity, known.GetEntityClassname().c_str());
+			}
+		}
+
 		return &known;
 	}
 	

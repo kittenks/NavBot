@@ -1,0 +1,93 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_anxiety"
+
+	"obj6"
+	{
+		"order"	"6"
+		"kind"	"MOVETO"
+		"boundary"	"obj6"
+		"goal"	"963.8 2503.9 8.9"
+		"radius"	"320"
+	}
+
+	"obj7"
+	{
+		"order"	"7"
+		"kind"	"USE"
+		"boundary"	"obj7"
+		"candidates"	"garage_door"
+		"goal"	"4480.0 4368.0 9.0"
+		"radius"	"320"
+	}
+
+	"obj4"
+	{
+		"order"	"4"
+		"kind"	"USE"
+		"boundary"	"obj4"
+		"candidates"	"switch_door"
+		"goal"	"-1536.0 -3168.0 -503.0"
+		"radius"	"320"
+	}
+
+	"obj1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"obj1"
+		"candidates"	"weld_gate"
+		"goal"	"12296.0 -5568.0 -840.0"
+		"radius"	"320"
+	}
+
+	"obj2"
+	{
+		"order"	"2"
+		"kind"	"BREAK"
+		"boundary"	"obj2"
+		"goal"	"10048.0 -6048.0 -886.8"
+		"radius"	"320"
+	}
+
+	"obj3"
+	{
+		"order"	"3"
+		"kind"	"BREAK"
+		"boundary"	"obj3"
+		"goal"	"-960.0 -5272.0 -872.0"
+		"radius"	"320"
+	}
+
+	"obj5"
+	{
+		"order"	"5"
+		"kind"	"BREAK"
+		"boundary"	"obj5"
+		"candidates"	"crow"
+		"goal"	"192.0 -1264.0 9.2"
+		"radius"	"320"
+	}
+
+	"obj8"
+	{
+		"order"	"8"
+		"kind"	"USE"
+		"boundary"	"obj8"
+		"candidates"	"obj8_door1"
+		"goal"	"2192.0 0.0 9.2"
+		"radius"	"320"
+	}
+
+	"obj9"
+	{
+		"order"	"9"
+		"kind"	"USE"
+		"boundary"	"obj9"
+		"candidates"	"schoolbus_mover"
+		"goal"	"3064.0 512.0 1.2"
+		"radius"	"320"
+	}
+
+}

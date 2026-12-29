@@ -1,0 +1,85 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_boardwalk"
+
+	"Objective_Gauntlet"
+	{
+		"order"	"100"
+		"kind"	"USE"
+		"boundary"	"Objective_Gauntlet"
+		"candidates"	"BackDoor_Rest"
+		"goal"	"124.0 -1510.0 129.0"
+		"radius"	"320"
+	}
+
+	"Objective_Gas"
+	{
+		"order"	"101"
+		"kind"	"BREAK"
+		"boundary"	"Objective_Gas"
+		"candidates"	"BoxBarricade"
+		"goal"	"-1978.0 779.0 101.0"
+		"radius"	"320"
+	}
+
+	"Objective_Signal"
+	{
+		"order"	"102"
+		"kind"	"USE"
+		"boundary"	"Objective_Signal"
+		"candidates"	"gun_button2"
+		"goal"	"-2738.0 708.0 92.0"
+		"radius"	"320"
+	}
+
+	"Objective1_Radio"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"Objective1_Radio"
+		"candidates"	"Radio_button"
+		"goal"	"330.0 270.0 132.0"
+		"radius"	"320"
+	}
+
+	"Objective2"
+	{
+		"order"	"2"
+		"kind"	"CARRY"
+		"boundary"	"Objective2"
+		"goal"	"592.0 72.0 138.0"
+		"radius"	"320"
+	}
+
+	"Objective4"
+	{
+		"order"	"4"
+		"kind"	"USE"
+		"boundary"	"Objective4"
+		"candidates"	"gun_button2"
+		"goal"	"-2738.0 708.0 108.0"
+		"radius"	"320"
+	}
+
+	"Objective0"
+	{
+		"order"	"0"
+		"kind"	"USE"
+		"boundary"	"Objective0"
+		"candidates"	"DoorSecret"
+		"goal"	"514.0 -2188.0 -18.0"
+		"radius"	"320"
+	}
+
+	"Objective_Propane"
+	{
+		"order"	"107"
+		"kind"	"BREAK"
+		"boundary"	"Objective_Propane"
+		"candidates"	"Sandbag_Barricade"
+		"goal"	"-794.0 685.0 121.0"
+		"radius"	"320"
+	}
+
+}

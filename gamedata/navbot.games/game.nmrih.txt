@@ -1,0 +1,85 @@
+"Games"
+{
+	"nmrih"
+	{
+		"Keys"
+		{
+			/* NMRiH creates bots via CreateFakeClient (no IBotManager on this engine branch). */
+			"CreateBotMethod"				"engine1"
+			"FixUpFlags"					"true"
+			/* Only join command present in the NMRiH server binary. */
+			"BotJoinGameCommand"			"joingame"
+			/* NMRiH (ZPS-derived) needs the PlayerRunCommand hook to drive fake clients. */
+			"HookPlayerRunCMD"				"1"
+			"UsesWorkshopMaps"				"false"
+			/* Entities used as walkable seed positions for nav mesh generation. */
+			"NavGenerationWalkableEnts"		"info_player_nmrih,info_player_coop,info_player_deathmatch"
+			"NavGenerationWalkableEntsCenter"	"func_nmrih_extractionzone,nmrih_objective_boundary,nmrih_health_station_location"
+			/* Zombies are NPCs scanned by the sensor interface. */
+			"ISensor_NPCList"				"npc_nmrih_shamblerzombie,npc_nmrih_runnerzombie,npc_nmrih_kidzombie,npc_nmrih_turnedzombie,npc_nmrih_basezombie"
+			/* Player-built barricades and level doors must be used, not shot. */
+			"BotBreakAggressiveList"		"func_breakable,func_breakable_surf"
+			/* Use CBaseEntity::OnTakeDamage from sdkhooks.games/game.nmrih.txt;
+			 * CBaseCombatCharacter death hooks are optional on this engine branch. */
+			"NoBaseCombatCharacter"		"true"
+		}
+		"Offsets"
+		{
+			/* CBasePlayer::PhysicsSimulate, verified against CNMRiH_Player vtable
+			 * (function references 'CBasePlayer::PhysicsSimulate', 1689 bytes). */
+			"PhysicsSimulate"
+			{
+				"windows"	"112"
+			}
+
+			/* Vtable SLOT INDICES (not byte offsets) for NMRiH Windows/Linux.
+			 * Mirrors SourceMod's community gamedata (sdkhooks.games/game.nmrih.txt
+			 * and sdktools.games/game.nmrih.txt); navbot.games takes precedence in
+			 * UtilHelpers::gamedata::GetVTableSlot. Keeping these in gamedata avoids
+			 * hardcoded platform-specific slots in C++ that crash on other builds. */
+			"Spawn"	/* CNMRiH_Player::Spawn */
+			{
+				"windows"	"24"
+				"windows64"	"24"
+				"linux"		"25"
+				"linux64"	"25"
+			}
+			"Weapon_Switch"	/* CBaseCombatCharacter::Weapon_Switch */
+			{
+				"windows"	"275"
+				"windows64"	"275"
+				"linux"		"276"
+				"linux64"	"276"
+			}
+			"GiveNamedItem"	/* CBasePlayer::GiveNamedItem */
+			{
+				"windows"	"424"
+				"windows64"	"424"
+				"linux"		"425"
+				"linux64"	"425"
+			}
+			"AcceptInput"	/* CBaseEntity::AcceptInput */
+			{
+				"windows"	"38"
+				"windows64"	"38"
+				"linux"		"39"
+				"linux64"	"39"
+			}
+			"StartUsing"	/* CNMRiH_Trigger_ProgressWeapon::StartUsing (= CBaseEntity::Use) */
+			{
+				"windows"	"104"
+				"windows64"	"104"
+				"linux"		"105"
+				"linux64"	"105"
+			}
+			/* Diagnostic only: vfunc at +0x4c on the +0x1e4 pickup-check object.
+			 * Windows-only; Linux intentionally omitted so the diagnostic skips
+			 * the call instead of indexing an unverified slot. */
+			"PickupCheck"
+			{
+				"windows"	"19"
+				"windows64"	"19"
+			}
+		}
+	}
+}

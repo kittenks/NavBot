@@ -14,6 +14,7 @@
 #include <sdkports/debugoverlay_shared.h>
 #include <sdkports/sdk_takedamageinfo.h>
 #include "sensor.h"
+#include <bot/nmrih/nmrihbot_sensor.h>
 
 #ifdef EXT_VPROF_ENABLED
 #include <tier0/vprof.h>
@@ -986,6 +987,11 @@ void ISensor::UpdateVisibleEntities(const std::vector<CBaseEntity*>& potentially
 		{
 			// first time seeing this entity
 			CKnownEntity* known = this->FastAddKnownEntity(entity);
+			if (known == nullptr)
+			{
+				return;
+			}
+
 			known->UpdatePosition();
 			known->UpdateVisibilityStatus(true);
 			// OnSight is called after reaction time has passed
@@ -1027,14 +1033,20 @@ void ISensor::CollectNonPlayerEntities(std::vector<CBaseEntity*>& visibleVec)
 	VPROF_BUDGET("ISensor::CollectNonPlayerEntities", "NavBot");
 #endif // EXT_VPROF_ENABLED
 
-	for (auto& handle : ISensor::s_npcentities)
+	for (auto* pEdict : ISensor::s_npcentities)
 	{
-		CBaseEntity* pEntity = handle.Get();
-
-		if (pEntity)
+		if (!pEdict || pEdict->IsFree() || pEdict->GetIServerEntity() == nullptr)
 		{
-			visibleVec.push_back(pEntity);
+			continue;
 		}
+
+		CBaseEntity* pEntity = pEdict->GetIServerEntity()->GetBaseEntity();
+		if (!pEntity)
+		{
+			continue;
+		}
+
+		visibleVec.push_back(pEntity);
 	}
 }
 
@@ -1117,13 +1129,9 @@ void ISensor::CollectVisible::operator()(CBaseEntity* entity)
 #endif // EXT_VPROF_ENABLED
 
 	if (!ISensor::IsInPVS(UtilHelpers::getWorldSpaceCenter(entity))) { return; }
-
 	if (modhelpers->IsDead(entity)) { return; }
-
 	if (m_sensor->IsIgnored(entity)) { return; }
+	if (!m_sensor->IsAbleToSee(entity)) { return; }
 
-	if (m_sensor->IsAbleToSee(entity))
-	{
-		m_visibleset.insert(entity);
-	}
+	m_visibleset.insert(entity);
 }

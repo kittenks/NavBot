@@ -230,6 +230,60 @@ CEntPropUtils::CEntPropUtils()
 	std::fill(std::begin(cached_offsets), std::end(cached_offsets), 0);
 }
 
+CBaseEntity* CEntPropUtils::HandleToEntitySafe(const CHandle<CBaseEntity>& handle)
+{
+	CBaseEntity* ent = handle.Get();
+	if (ent != nullptr)
+	{
+		return ent;
+	}
+
+	// NMRiH's GetRefEHandle() serial does not match SDK2013 CBaseHandle::Get(),
+	// so fall back to the cached entry index via the engine's entity reference.
+	const int index = handle.GetEntryIndex();
+	if (index > 0)
+	{
+		return gamehelpers->ReferenceToEntity(index);
+	}
+
+	return nullptr;
+}
+
+CBaseEntity* CEntPropUtils::GetHandlePropEntitySafe(CBaseEntity* entity, const char* prop, int element)
+{
+	if (entity == nullptr || prop == nullptr)
+	{
+		return nullptr;
+	}
+
+	SourceMod::sm_sendprop_info_t info;
+	if (FindSendProp(&info, entity, prop))
+	{
+		const int offset = info.actual_offset + element * sizeof(CBaseHandle);
+		const CBaseHandle* hndl = reinterpret_cast<const CBaseHandle*>(reinterpret_cast<const uint8_t*>(entity) + offset);
+		const int index = hndl->GetEntryIndex();
+		if (index > 0)
+		{
+			return gamehelpers->ReferenceToEntity(index);
+		}
+		return nullptr;
+	}
+
+	SourceMod::sm_datatable_info_t dinfo;
+	if (FindDataMap(entity, dinfo, prop) && dinfo.prop->fieldType == FIELD_EHANDLE)
+	{
+		const int offset = dinfo.actual_offset + element * sizeof(CBaseHandle);
+		const CBaseHandle* hndl = reinterpret_cast<const CBaseHandle*>(reinterpret_cast<const uint8_t*>(entity) + offset);
+		const int index = hndl->GetEntryIndex();
+		if (index > 0)
+		{
+			return gamehelpers->ReferenceToEntity(index);
+		}
+	}
+
+	return nullptr;
+}
+
 void CEntPropUtils::Init(bool reset)
 {
 	if (initialized && !reset)

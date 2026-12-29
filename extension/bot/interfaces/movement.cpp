@@ -36,6 +36,10 @@ static ConVar sm_navbot_movement_gapjump_sprint_lookahead_dist("sm_navbot_moveme
 	"Gap jump sprint lookahead distance multiplier. (Final value is the hull width multiplied by this)");
 static ConVar sm_navbot_movement_ladder_enemy_range("sm_navbot_movement_ladder_enemy_range", "256.0", FCVAR_GAMEDLL, 
 	"If a visible enemy is this close to the bot while climbing a ladder, they will stop to attack the enemy.");
+static ConVar sm_navbot_movement_penetration_rescue("sm_navbot_movement_penetration_rescue", "1", FCVAR_GAMEDLL,
+	"Teleport a stuck bot out of world geometry when its hull is stuck inside a solid (fake client safety net).");
+static ConVar sm_navbot_movement_crowd_yield("sm_navbot_movement_crowd_yield", "1", FCVAR_GAMEDLL,
+	"Step a stuck bot aside when a friendly bot is touching it, fake clients jam each other on narrow ground.");
 
 CMovementTraverseFilter::CMovementTraverseFilter(CBaseBot* bot, IMovement* mover, const bool now) :
 	trace::CTraceFilterSimple(bot->GetEntity(), mover->GetMovementCollisionGroup())
@@ -1699,6 +1703,341 @@ void IMovement::TryToUnstuck()
 		return;
 	}
 
+	// Eight fake clients share one spawn and narrow ledges, and player-player collision makes them
+	// jam each other on perfectly walkable ground (the world trace ahead is clear, they just can't
+	// move). When a friendly bot is touching, step to a nearby free nav area instead of jumping.
+	if (sm_navbot_movement_crowd_yield.GetBool() && m_stuck.counter >= 3 && sdkcalls->IsTeleportAvailable())
+	{
+		Vector origin = bot->GetAbsOrigin();
+		bool crowded = false;
+
+		for (const auto& ptr : extmanager->GetAllBots())
+		{
+			CBaseBot* other = ptr.get();
+
+			if (other == bot || other->GetEntity() == nullptr)
+			{
+				continue;
+			}
+
+			if ((other->GetAbsOrigin() - origin).IsLengthLessThan(48.0f))
+			{
+				crowded = true;
+				break;
+			}
+		}
+
+		if (crowded)
+		{
+			Vector hullmins(-16.0f, -16.0f, 0.0f);
+			Vector hullmaxs(16.0f, 16.0f, GetStandingHullHeight());
+			CNavArea* nearest = TheNavMesh->GetNearestNavArea(origin, 512.0f);
+			bool moved = false;
+
+			if (nearest != nullptr)
+			{
+				CUtlVector<CNavArea*> areas;
+				areas.AddToTail(nearest);
+
+				for (int d = 0; d < NUM_DIRECTIONS && areas.Count() < 8; d++)
+				{
+					const NavConnectVector* adj = nearest->GetAdjacentAreas(static_cast<NavDirType>(d));
+
+					if (adj == nullptr)
+					{
+						continue;
+					}
+
+					for (int i = 0; i < adj->Count() && areas.Count() < 8; i++)
+					{
+						CNavArea* other = (*adj)[i].area;
+
+						if (other != nullptr && areas.Find(other) == areas.InvalidIndex())
+						{
+							areas.AddToTail(other);
+						}
+					}
+				}
+
+				static const Vector offsets[] = {
+					Vector(0.0f, 0.0f, 0.0f), Vector(48.0f, 0.0f, 0.0f), Vector(-48.0f, 0.0f, 0.0f),
+					Vector(0.0f, 48.0f, 0.0f), Vector(0.0f, -48.0f, 0.0f), Vector(64.0f, 64.0f, 0.0f),
+					Vector(-64.0f, 64.0f, 0.0f), Vector(64.0f, -64.0f, 0.0f), Vector(-64.0f, -64.0f, 0.0f)
+				};
+
+				FOR_EACH_VEC(areas, ai)
+				{
+					CNavArea* area = areas[ai];
+
+					if (MIN(area->GetSizeX(), area->GetSizeY()) < 32.0f)
+					{
+						continue;
+					}
+
+					for (const Vector& offset : offsets)
+					{
+						Vector dest = area->GetCenter() + offset;
+						dest.z += 2.0f;
+
+						bool occupied = false;
+
+						for (const auto& ptr : extmanager->GetAllBots())
+						{
+							CBaseBot* other = ptr.get();
+
+							if (other == bot || other->GetEntity() == nullptr)
+							{
+								continue;
+							}
+
+							if ((other->GetAbsOrigin() - dest).IsLengthLessThan(40.0f))
+							{
+								occupied = true;
+								break;
+							}
+						}
+
+						if (occupied)
+						{
+							continue;
+						}
+
+						trace_t fit;
+						trace::hull(dest + Vector(0.0f, 0.0f, 1.0f), dest + Vector(0.0f, 0.0f, 2.0f), hullmins, hullmaxs,
+							MASK_PLAYERSOLID, nullptr, GetMovementCollisionGroup(), fit);
+
+						if (fit.startsolid)
+						{
+							continue;
+						}
+
+						sdkcalls->CBaseEntity_Teleport(bot->GetEntity(), &dest);
+						ClearStuckStatus("Crowd yield");
+
+						if (bot->IsDebugging(BOTDEBUG_MOVEMENT))
+						{
+							bot->DebugPrintToConsole(BOTDEBUG_MOVEMENT, 255, 140, 220,
+								"%s IMovement::TryToUnstuck friendly bot too close, yielded to <%.0f, %.0f, %.0f> (area #%u) \n",
+								bot->GetDebugIdentifier(), dest.x, dest.y, dest.z, area->GetID());
+						}
+
+						moved = true;
+						break;
+					}
+
+					if (moved)
+					{
+						break;
+					}
+				}
+			}
+
+			if (moved)
+			{
+				return;
+			}
+
+			// Narrow ledges have no area wide enough to host a 32 unit hull, so fall back to stepping
+			// off the contested spot itself: back up along the approach, then sidestep.
+			{
+				Vector fwd = bot->GetAbsVelocity();
+				fwd.z = 0.0f;
+
+				if (fwd.IsLengthGreaterThan(2.0f))
+				{
+					fwd.NormalizeInPlace();
+				}
+				else
+				{
+					fwd = Vector(1.0f, 0.0f, 0.0f);
+				}
+
+				const Vector right(-fwd.y, fwd.x, 0.0f);
+				const Vector localoffsets[] = {
+					fwd * -72.0f, fwd * -120.0f, right * 56.0f, right * -56.0f,
+					right * 56.0f + fwd * -56.0f, right * -56.0f + fwd * -56.0f,
+					fwd * 64.0f, right * 96.0f, right * -96.0f
+				};
+
+				for (const Vector& offset : localoffsets)
+				{
+					Vector dest = origin + offset;
+					dest.z += 4.0f;
+
+					trace_t fit;
+					trace::hull(dest + Vector(0.0f, 0.0f, 1.0f), dest + Vector(0.0f, 0.0f, 2.0f), hullmins, hullmaxs,
+						MASK_PLAYERSOLID, nullptr, GetMovementCollisionGroup(), fit);
+
+					if (fit.startsolid)
+					{
+						continue;
+					}
+
+					bool occupied = false;
+
+					for (const auto& ptr : extmanager->GetAllBots())
+					{
+						CBaseBot* other = ptr.get();
+
+						if (other == bot || other->GetEntity() == nullptr)
+						{
+							continue;
+						}
+
+						if ((other->GetAbsOrigin() - dest).IsLengthLessThan(40.0f))
+						{
+							occupied = true;
+							break;
+						}
+					}
+
+					if (occupied)
+					{
+						continue;
+					}
+
+					sdkcalls->CBaseEntity_Teleport(bot->GetEntity(), &dest);
+					ClearStuckStatus("Crowd yield step");
+
+					if (bot->IsDebugging(BOTDEBUG_MOVEMENT))
+					{
+						bot->DebugPrintToConsole(BOTDEBUG_MOVEMENT, 255, 140, 220,
+							"%s IMovement::TryToUnstuck crowd yield step to <%.0f, %.0f, %.0f> \n",
+							bot->GetDebugIdentifier(), dest.x, dest.y, dest.z);
+					}
+
+					return;
+				}
+			}
+		}
+	}
+
+	// A fake client can be shoved onto a fence top or wall crest and end up with its hull intersecting
+	// world geometry. Jumping never fixes that, the bot just sits inside the wall forever, so relocate
+	// it onto the nearest nav area where the standing hull actually fits.
+	if (sm_navbot_movement_penetration_rescue.GetBool() && m_stuck.counter >= 2 && sdkcalls->IsTeleportAvailable())
+	{
+		Vector origin = bot->GetAbsOrigin();
+		Vector hullmins(-16.0f, -16.0f, 0.0f);
+		Vector hullmaxs(16.0f, 16.0f, GetStandingHullHeight());
+		trace_t inside;
+		trace::hull(origin + Vector(0.0f, 0.0f, 1.0f), origin + Vector(0.0f, 0.0f, 2.0f), hullmins, hullmaxs,
+			MASK_PLAYERSOLID, nullptr, GetMovementCollisionGroup(), inside);
+
+		if (inside.startsolid)
+		{
+			CNavArea* nearest = TheNavMesh->GetNearestNavArea(origin, 512.0f);
+			bool rescued = false;
+
+			// Search the nearest area and its close neighbours: on a narrow crest the bot's own area has no
+			// room either, so a wider area a hop away is what actually gets it out.
+			CUtlVector<CNavArea*> candidates;
+			CUtlVector<CNavArea*> frontier;
+
+			if (nearest != nullptr)
+			{
+				candidates.AddToTail(nearest);
+				frontier.AddToTail(nearest);
+
+				for (int depth = 0; depth < 2; depth++)
+				{
+					CUtlVector<CNavArea*> next;
+
+					FOR_EACH_VEC(frontier, fi)
+					{
+						CNavArea* cur = frontier[fi];
+
+						for (int d = 0; d < NUM_DIRECTIONS; d++)
+						{
+							const NavConnectVector* adj = cur->GetAdjacentAreas(static_cast<NavDirType>(d));
+
+							if (adj == nullptr)
+							{
+								continue;
+							}
+
+							for (int i = 0; i < adj->Count(); i++)
+							{
+								CNavArea* other = (*adj)[i].area;
+
+								if (other != nullptr && candidates.Find(other) == candidates.InvalidIndex())
+								{
+									candidates.AddToTail(other);
+									next.AddToTail(other);
+								}
+							}
+						}
+					}
+
+					frontier.RemoveAll();
+					frontier = next;
+
+					if (frontier.Count() == 0)
+					{
+						break;
+					}
+				}
+			}
+
+			static const Vector offsets[] = {
+				Vector(0.0f, 0.0f, 0.0f), Vector(16.0f, 0.0f, 0.0f), Vector(-16.0f, 0.0f, 0.0f),
+				Vector(0.0f, 16.0f, 0.0f), Vector(0.0f, -16.0f, 0.0f), Vector(48.0f, 0.0f, 0.0f),
+				Vector(-48.0f, 0.0f, 0.0f), Vector(0.0f, 48.0f, 0.0f), Vector(0.0f, -48.0f, 0.0f)
+			};
+
+			FOR_EACH_VEC(candidates, ci)
+			{
+				CNavArea* area = candidates[ci];
+				const float areaWidth = area->GetSizeX();
+				const float areaHeight = area->GetSizeY();
+
+				// Areas narrower than the hull can never host it, skip them
+				if (MIN(areaWidth, areaHeight) < 32.0f)
+				{
+					continue;
+				}
+
+				for (const Vector& offset : offsets)
+				{
+					Vector dest = area->GetCenter() + offset;
+					dest.z += 2.0f;
+
+					trace_t fit;
+					trace::hull(dest + Vector(0.0f, 0.0f, 1.0f), dest + Vector(0.0f, 0.0f, 2.0f), hullmins, hullmaxs,
+						MASK_PLAYERSOLID, nullptr, GetMovementCollisionGroup(), fit);
+
+					if (!fit.startsolid)
+					{
+						Vector old = origin;
+						sdkcalls->CBaseEntity_Teleport(bot->GetEntity(), &dest);
+						ClearStuckStatus("Penetration rescue");
+
+						if (bot->IsDebugging(BOTDEBUG_MOVEMENT))
+						{
+							bot->DebugPrintToConsole(BOTDEBUG_MOVEMENT, 255, 180, 0,
+								"%s IMovement::TryToUnstuck hull inside solid, rescued to <%.0f, %.0f, %.0f> (area #%u size <%.0f, %.0f>) from <%.0f, %.0f, %.0f> \n",
+								bot->GetDebugIdentifier(), dest.x, dest.y, dest.z, area->GetID(),
+								area->GetSizeX(), area->GetSizeY(), old.x, old.y, old.z);
+						}
+
+						rescued = true;
+						break;
+					}
+				}
+
+				if (rescued)
+				{
+					break;
+				}
+			}
+
+			if (rescued)
+			{
+				return;
+			}
+		}
+	}
+
 	const CModSettings* modsettings = extmanager->GetMod()->GetModSettings();
 
 	if (!IsBreakingObstacle())
@@ -1759,6 +2098,45 @@ void IMovement::TryToUnstuck()
 		Jump();
 		return;
 	}
+
+	// A short step lip in front of the bot (a raised ledge of about half a player height) blocks the
+	// horizontal move, and fake clients do not always get lifted by the engine's step logic, so they stand
+	// against it forever. Measure the ground ahead and jump when it is a climbable step.
+	{
+		Vector forward;
+		AngleVectors(bot->GetEyeAngles(), &forward, nullptr, nullptr);
+		forward.z = 0.0f;
+
+		if (forward.LengthSqr() > 0.001f)
+		{
+			forward.NormalizeInPlace();
+
+			const Vector& origin = bot->GetAbsOrigin();
+			Vector mins(-8.0f, -8.0f, -8.0f);
+			Vector maxs(8.0f, 8.0f, 4.0f);
+			Vector ahead = origin + (forward * 40.0f);
+			Vector probestart = ahead;
+			probestart.z = origin.z + 64.0f;
+			Vector probeend = ahead;
+			probeend.z = origin.z - 16.0f;
+			trace_t steptr;
+			trace::hull(probestart, probeend, mins, maxs, MASK_PLAYERSOLID, &filter, steptr);
+
+			const float stepheight = steptr.fraction < 0.9999f ? (steptr.endpos.z - origin.z) : 9999.0f;
+
+			if (stepheight >= 4.0f && stepheight <= 48.0f)
+			{
+				if (bot->IsDebugging(BOTDEBUG_MOVEMENT))
+				{
+					NDebugOverlay::SweptBox(probestart, probeend, mins, maxs, vec3_angle, 0, 200, 255, 255, 0.3f);
+					bot->DebugPrintToConsole(BOTDEBUG_MOVEMENT, 200, 255, 200, "%s IMovement::TryToUnstuck step lip ahead (%.1f), crouch jumping! \n", bot->GetDebugIdentifier(), stepheight);
+				}
+
+				CrouchJump();
+				return;
+			}
+		}
+	}
 }
 
 void IMovement::ObstacleOnPath(CBaseEntity* obstacle, const Vector& goalPos)
@@ -1809,6 +2187,36 @@ void IMovement::ObstacleOnPath(CBaseEntity* obstacle, const Vector& goalPos)
 	}
 	else
 	{
+		// A short step lip in front of the bot blocks a horizontal trace, but fake clients do not always get
+		// moved up by the engine's step logic, so they walk into the lip forever. Probe the space above the
+		// lip and jump when it is clear.
+		Vector stepdir = end - start;
+		stepdir.z = 0.0f;
+		const float steplen = stepdir.Length();
+
+		if (steplen > 8.0f)
+		{
+			const float probelen = steplen < 96.0f ? steplen : 96.0f;
+			Vector probestart = start;
+			probestart.z += 28.0f;		// high enough to clear a 13 unit lip with a 12 unit tall probe hull
+			Vector probeend = start + (stepdir * (probelen / steplen));
+			probeend.z += 28.0f;
+			trace_t steptr;
+			trace::hull(probestart, probeend, mins, maxs, MASK_PLAYERSOLID, &filter, steptr);
+
+			if (!steptr.startsolid && steptr.fraction >= 0.9999f)
+			{
+				if (GetBot()->IsDebugging(BOTDEBUG_MOVEMENT))
+				{
+					NDebugOverlay::SweptBox(probestart, probeend, mins, maxs, vec3_angle, 0, 200, 255, 255, 0.3f);
+					GetBot()->DebugPrintToConsole(BOTDEBUG_MOVEMENT, 200, 255, 200, "%s IMovement::ObstacleOnPath STEP UP, jumping \nGoal: <%3.2f, %3.2f, %3.2f> \n", GetBot()->GetDebugIdentifier(), goalPos.x, goalPos.y, goalPos.z);
+				}
+
+				CrouchJump();
+				return;
+			}
+		}
+
 		if (GetBot()->IsDebugging(BOTDEBUG_MOVEMENT))
 		{
 			NDebugOverlay::SweptBox(start, end, mins, maxs, vec3_angle, 255, 0, 0, 255, 0.3f);

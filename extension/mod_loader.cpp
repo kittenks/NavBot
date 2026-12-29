@@ -8,6 +8,7 @@
 #include <mods/insmic/insmicmod.h>
 #include <mods/hl1mp/hl1mp_mod.h>
 #include <mods/css/css_mod.h>
+#include <mods/nmrih/nmrih_mod.h>
 #include "mod_loader.h"
 
 ExtModLoader::ExtModLoader()
@@ -188,6 +189,9 @@ CBaseMod* ExtModLoader::AllocDetectedMod() const
 		break;
 	case Mods::ModType::MOD_INSMIC:
 		mod = new CInsMICMod;
+		break;
+	case Mods::ModType::MOD_NMRIH:
+		mod = new CNMRiHMod;
 		break;
 	default:
 		mod = new CBaseMod;

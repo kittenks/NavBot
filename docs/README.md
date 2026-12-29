@@ -14,6 +14,7 @@ Welcome to the NavBot extension documentation index.
 - [NavBot ConVars]
 - [Steam Workshop Map Support]
 - [Detailed Game Support]
+- [No More Room in Hell (NMRiH) Support]
 - [Using Debug Commands]
 - [Additional Plugins]
 - [Game Detection (Advanced)]
@@ -29,6 +30,7 @@ Welcome to the NavBot extension documentation index.
 [Weapon Info Config File]: WEAPONINFO_CONFIG.md
 [NavBot ConVars]: CONVARS.md
 [Detailed Game Support]: DGS.md
+[No More Room in Hell (NMRiH) Support]: NMRIH.md
 [Using Debug Commands]: DEBUGGING.md
 [Additional Plugins]: PLUGINS.md
 [Game Detection (Advanced)]: GAME_DETECTION.md

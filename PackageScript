@@ -22,9 +22,11 @@ folder_list = [
   'addons/sourcemod/configs/navbot/insmic',
   'addons/sourcemod/configs/navbot/hl1mp',
   'addons/sourcemod/configs/navbot/cstrike',
+  'addons/sourcemod/configs/navbot/nmrih',
   'addons/sourcemod/data/',
   'addons/sourcemod/data/navbot',
   'addons/sourcemod/data/navbot/cstrike',
+  'addons/sourcemod/data/navbot/nmrih',
 ]
 
 if 'x86_64' in Extension.target_archs:
@@ -121,6 +123,12 @@ CopyFiles('configs/cstrike', 'addons/sourcemod/configs/navbot/cstrike',
   ]
 )
 
+CopyFiles('configs/nmrih', 'addons/sourcemod/configs/navbot/nmrih',
+  [
+    'weapons.cfg'
+  ]
+)
+
 CopyFiles('data', 'addons/sourcemod/data/navbot',
   [ 
     'nav_places.cfg'
@@ -132,6 +140,9 @@ CopyFiles('data/cstrike', 'addons/sourcemod/data/navbot/cstrike',
     'nav_places.cfg'
   ]
 )
+
+# NMRiH per map objective tables (generated offline from the BSP entity lumps).
+CopyFilesGlob('data/nmrih', 'addons/sourcemod/data/navbot/nmrih', '*.obj')
 
 CopyFiles('extension', 'addons/sourcemod/extensions',
   [ 

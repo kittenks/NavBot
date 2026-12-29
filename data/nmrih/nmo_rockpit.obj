@@ -1,0 +1,189 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_rockpit"
+
+	"obj_radio_boundary"
+	{
+		"order"	"100"
+		"kind"	"USE"
+		"boundary"	"obj_radio_boundary"
+		"candidates"	"obj_radio_trigger"
+		"goal"	"469.3 -2677.0 1195.9"
+		"radius"	"320"
+	}
+
+	"obj_fire_boundary"
+	{
+		"order"	"101"
+		"kind"	"BURN"
+		"boundary"	"obj_fire_boundary"
+		"goal"	"1808.0 -2912.0 1320.0"
+		"radius"	"320"
+	}
+
+	"obj_gen_underground_boundary"
+	{
+		"order"	"102"
+		"kind"	"USE"
+		"boundary"	"obj_gen_underground_boundary"
+		"candidates"	"generator_button"
+		"goal"	"1173.0 -2356.0 -1040.0"
+		"radius"	"320"
+	}
+
+	"obj_tunnel_boundary"
+	{
+		"order"	"103"
+		"kind"	"USE"
+		"boundary"	"obj_tunnel_boundary"
+		"candidates"	"backdoor_far"
+		"goal"	"1216.0 -3828.0 -1216.0"
+		"radius"	"320"
+	}
+
+	"obj_panel_boundary"
+	{
+		"order"	"104"
+		"kind"	"USE"
+		"boundary"	"obj_panel_boundary"
+		"candidates"	"panel_button"
+		"goal"	"497.0 378.0 -953.0"
+		"radius"	"320"
+	}
+
+	"obj_siren_boundary"
+	{
+		"order"	"105"
+		"kind"	"MOVETO"
+		"boundary"	"obj_siren_boundary"
+		"goal"	"3209.0 -54.0 1616.0"
+		"radius"	"320"
+	}
+
+	"obj_lever_boundary"
+	{
+		"order"	"106"
+		"kind"	"USE"
+		"boundary"	"obj_lever_boundary"
+		"candidates"	"elevator1_button2"
+		"goal"	"608.0 -928.0 -934.0"
+		"radius"	"320"
+	}
+
+	"obj_fubar_boundary"
+	{
+		"order"	"107"
+		"kind"	"USE"
+		"boundary"	"obj_fubar_boundary"
+		"candidates"	"elevator1_button2"
+		"goal"	"608.0 -928.0 -914.0"
+		"radius"	"320"
+	}
+
+	"obj_van_boundary"
+	{
+		"order"	"108"
+		"kind"	"ESCAPE"
+		"boundary"	"obj_van_boundary"
+		"candidates"	"extract1_zone"
+		"goal"	"4590.0 -4981.8 1184.0"
+		"radius"	"320"
+	}
+
+	"obj_start_boundary"
+	{
+		"order"	"0"
+		"kind"	"BREAK"
+		"boundary"	"obj_start_boundary"
+		"candidates"	"fence_gateA_padlock"
+		"goal"	"1849.0 2000.0 -998.0"
+		"radius"	"320"
+	}
+
+	"obj_gen_normal_boundary"
+	{
+		"order"	"110"
+		"kind"	"USE"
+		"boundary"	"obj_gen_normal_boundary"
+		"candidates"	"generator_button"
+		"goal"	"1173.0 -2356.0 -1056.0"
+		"radius"	"320"
+	}
+
+	"obj_carbattery_boundary"
+	{
+		"order"	"111"
+		"kind"	"CARRY"
+		"boundary"	"obj_carbattery_boundary"
+		"goal"	"1912.0 -3744.0 1114.9"
+		"radius"	"320"
+	}
+
+	"obj_shed_boundary"
+	{
+		"order"	"112"
+		"kind"	"USE"
+		"boundary"	"obj_shed_boundary"
+		"candidates"	"storagedoor"
+		"goal"	"3679.0 -1047.0 1120.0"
+		"radius"	"320"
+	}
+
+	"obj_survive_boundary"
+	{
+		"order"	"113"
+		"kind"	"DEFEND"
+		"boundary"	"obj_survive_boundary"
+		"goal"	"3209.0 -54.0 1632.0"
+		"radius"	"320"
+	}
+
+	"obj_heli_boundary"
+	{
+		"order"	"114"
+		"kind"	"MOVETO"
+		"boundary"	"obj_heli_boundary"
+		"goal"	"3192.0 -568.0 2360.0"
+		"radius"	"320"
+	}
+
+	"obj_esc_boundary"
+	{
+		"order"	"115"
+		"kind"	"USE"
+		"boundary"	"obj_esc_boundary"
+		"candidates"	"elevator2_button2"
+		"goal"	"608.0 -2352.0 808.0"
+		"radius"	"320"
+	}
+
+	"obj_moving_boundary"
+	{
+		"order"	"116"
+		"kind"	"MOVETO"
+		"boundary"	"obj_moving_boundary"
+		"goal"	"2096.0 -1056.0 -639.8"
+		"radius"	"320"
+	}
+
+	"obj_elec_boundary"
+	{
+		"order"	"117"
+		"kind"	"MOVETO"
+		"boundary"	"obj_elec_boundary"
+		"goal"	"928.0 1600.0 -1085.0"
+		"radius"	"320"
+	}
+
+	"obj_barrier_boundary"
+	{
+		"order"	"118"
+		"kind"	"BREAK"
+		"boundary"	"obj_barrier_boundary"
+		"candidates"	"obj_barrier_wood"
+		"goal"	"2112.0 -2848.0 -960.0"
+		"radius"	"320"
+	}
+
+}

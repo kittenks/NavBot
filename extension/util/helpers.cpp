@@ -2,6 +2,8 @@
 #include <stdexcept>
 #include <cmath>
 #include <cstring>
+#include <string>
+#include <unordered_map>
 
 #include <extension.h>
 #include <KeyValues.h>
@@ -2574,6 +2576,73 @@ bool UtilHelpers::gamedata::GetOffset(SourceMod::IGameConfig* main, SourceMod::I
 	}
 
 	return false;
+}
+
+int UtilHelpers::gamedata::GetVTableSlot(const char* name, const char* backupName)
+{
+	if (name == nullptr || name[0] == '\0')
+	{
+		return -1;
+	}
+
+	// Gamedata is static for the extension lifetime; cache lookups so vtable
+	// calls on hot paths never repeatedly load gameconf files.
+	static std::unordered_map<std::string, int> cache;
+	std::string key(name);
+	if (backupName != nullptr)
+	{
+		key += '|';
+		key += backupName;
+	}
+	auto it = cache.find(key);
+	if (it != cache.end())
+	{
+		return it->second;
+	}
+
+	constexpr size_t maxlength = 512;
+	const char* files[] = { "navbot.games", "sdkhooks.games", "sdktools.games" };
+	int slot = -1;
+
+	for (const char* file : files)
+	{
+		char error[maxlength] = {};
+		SourceMod::IGameConfig* cfg = nullptr;
+		if (!gameconfs->LoadGameConfigFile(file, &cfg, error, maxlength))
+		{
+			continue;
+		}
+
+		bool found = cfg->GetOffset(name, &slot);
+		if (!found && backupName != nullptr)
+		{
+			found = cfg->GetOffset(backupName, &slot);
+		}
+		gameconfs->CloseGameConfigFile(cfg);
+
+		if (!found)
+		{
+			continue;
+		}
+
+		// A vtable index must be sane; any bad gamedata value is ignored so a
+		// mistyped offset can never make us jump through a random vtable slot.
+		if (slot >= 0 && slot < 1024)
+		{
+			break;
+		}
+
+		smutils->LogError(myself, "[NMRiH] Invalid vtable slot %d for \"%s\" in %s; ignoring.",
+			slot, name, file);
+		slot = -1;
+	}
+
+	if (slot < 0)
+	{
+		smutils->LogError(myself, "[NMRiH] Missing gamedata vtable slot \"%s\"; feature disabled.", name);
+	}
+	cache[key] = slot;
+	return slot;
 }
 
 bool UtilHelpers::algorithm::SortBotVectorNearest::operator()(const CBaseBot* lhs, const CBaseBot* rhs) const

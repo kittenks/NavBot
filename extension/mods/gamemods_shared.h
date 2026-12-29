@@ -26,6 +26,7 @@ namespace Mods
 		MOD_BLACKMESA, // Black Mesa Deathmatch
 		MOD_ZPS, // Zombie Panic Source
 		MOD_INSMIC, // Insurgency: Modern Infantry Combat
+		MOD_NMRIH, // No More Room in Hell
 
 		LAST_MOD_TYPE
 	};
@@ -48,7 +49,8 @@ namespace Mods
 			"MOD_HL1DM"sv,
 			"MOD_BLACKMESA"sv,
 			"MOD_ZPS"sv,
-			"MOD_INSMIC"sv
+			"MOD_INSMIC"sv,
+			"MOD_NMRIH"sv
 		};
 
 		static_assert(names.size() == static_cast<std::size_t>(ModType::LAST_MOD_TYPE), "ModType Enum and names array size doesn't match!");

@@ -157,11 +157,27 @@ Extent::Extent(CBaseEntity* entity)
 
 void Extent::Init(edict_t *entity)
 {
+	if (entity == nullptr)
+	{
+		lo = vec3_origin;
+		hi = vec3_origin;
+		return;
+	}
+
 	entity->GetCollideable()->WorldSpaceSurroundingBounds(&lo, &hi);
 }
 
 void Extent::Init(CBaseEntity* pEntity)
 {
+	// Defensive: a NULL entity has no collideable, dereferencing it crashes the server.
+	// Callers should handle an empty extent as "no area".
+	if (pEntity == nullptr)
+	{
+		lo = vec3_origin;
+		hi = vec3_origin;
+		return;
+	}
+
 	reinterpret_cast<IServerEntity*>(pEntity)->GetCollideable()->WorldSpaceSurroundingBounds(&lo, &hi);
 }
 

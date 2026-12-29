@@ -8,7 +8,7 @@
 #undef max
 #undef clamp
 
-CBotWeapon::CBotWeapon(CBaseEntity* entity) : m_bcw(entity)
+CBotWeapon::CBotWeapon(CBaseEntity* entity) : m_rawEnt(entity), m_bcw(entity)
 {
 	auto classname = entityprops::GetEntityClassname(entity);
 	m_econindex = modhelpers->GetItemEconomyIndex(entity);
@@ -22,14 +22,31 @@ CBotWeapon::~CBotWeapon()
 {
 }
 
+CBaseEntity* CBotWeapon::GetEntity() const
+{
+	CBaseEntity* ent = CEntPropUtils::HandleToEntitySafe(m_handle);
+	if (ent == nullptr)
+	{
+		ent = m_rawEnt;
+	}
+	if (ent != nullptr && m_entindex > 0)
+	{
+		if (gamehelpers->ReferenceToEntity(m_entindex) != ent)
+		{
+			return nullptr;
+		}
+	}
+	return ent;
+}
+
 bool CBotWeapon::IsValid() const
 {
-	return m_info != nullptr && m_handle.Get() != nullptr;
+	return m_info != nullptr && GetEntity() != nullptr;
 }
 
 bool CBotWeapon::IsOwnedByBot(const CBaseBot* bot) const
 {
-	if (m_handle.Get() != nullptr)
+	if (GetEntity() != nullptr)
 	{
 		return m_bcw.GetOwnerIndex() == bot->GetIndex();
 	}
@@ -39,7 +56,8 @@ bool CBotWeapon::IsOwnedByBot(const CBaseBot* bot) const
 
 edict_t* CBotWeapon::GetEdict() const
 {
-	return reinterpret_cast<IServerEntity*>(m_handle.Get())->GetNetworkable()->GetEdict();
+	CBaseEntity* ent = GetEntity();
+	return ent ? reinterpret_cast<IServerEntity*>(ent)->GetNetworkable()->GetEdict() : nullptr;
 }
 
 bool CBotWeapon::IsWeapon(const char* classname) const

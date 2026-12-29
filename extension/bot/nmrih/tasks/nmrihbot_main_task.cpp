@@ -1,0 +1,2468 @@
+#include NAVBOT_PCH_FILE
+#include <extension.h>
+#include <manager.h>
+#include <util/helpers.h>
+#include <util/entprops.h>
+#include <entities/baseentity.h>
+#include <mods/nmrih/nmrih_mod.h>
+#include <bot/basebot_pathcost.h>
+#include <bot/bot_shared_utils.h>
+#include <bot/tasks_shared/bot_shared_default_combat_tasks.h>
+#include <bot/tasks_shared/bot_shared_go_to_position.h>
+#include <bot/tasks_shared/bot_shared_roam.h>
+#include <bot/tasks_shared/bot_shared_use_entity.h>
+#include <bot/tasks_shared/bot_shared_break_entity.h>
+#include <bot/nmrih/nmrihbot.h>
+#include <util/sdkcalls.h>
+#include <sdkports/sdk_traces.h>
+#include <sdkports/sdk_entityoutput.h>
+#include "nmrihbot_main_task.h"
+
+static ConVar nmrih_station_spread("sm_navbot_nmrih_station_spread", "1", FCVAR_GAMEDLL,
+	"Give every bot except the leader its own holding point around an objective so fake clients stop colliding.");
+
+// How long a bot keeps trying an objective before falling back to the next table entry when the
+// game never reports objective_complete for it.
+static constexpr float NMRiH_OBJ_DONE_WAIT = 30.0f;
+
+// Combat engage bubble: a zombie farther away than this never preempts the objective
+// chain. The old unconditional PauseFor/return-Continue on any known or visible zombie
+// let bots chase threats 2500 units across the map, which froze the table walk (the
+// objective block at the bottom of OnTaskUpdate was simply never reached).
+static constexpr float NMRiH_COMBAT_ENGAGE_RANGE = 1000.0f;
+
+// Per-bot chain position behind sm_navbot_nmrih_objstatus: refreshed whenever the main
+// task evaluates the table so the console command can show where every bot actually
+// sits without reaching into the private task state. Indexed by the bot's entity index;
+// a stale timestamp means the bot is dead or paused in another task (combat / roam) and
+// has not touched the chain recently.
+struct NMRiHChainBotDebug
+{
+	int index;    // 0-based table index this bot is driving
+	int trigidx;  // completion volume slot currently worked (multi-volume objectives)
+	int trigrots; // volume rotations already spent
+	bool arrived; // volume hold armed (m_objtrigarrived) at the last table think
+	float time;   // gpGlobals->curtime of the last refresh (0 = never)
+	// Arrival diagnostics for sm_navbot_nmrih_objstatus: how the last table think
+	// resolved for this bot, so a stall is readable from the console (leader role,
+	// trigger brush test, the exact point the bot is walking to).
+	bool leader;        // lowest indexed living bot walks the exact spot
+	bool inside;        // body center inside the current trigger brush
+	bool progressweld;  // completion brush is a trigger_progress_weapon (welded from outside)
+	bool weldlos;       // line of sight from the bot's eyes to that brush at the last think
+	bool trigfound;     // trigmodel slot resolved to a live entity
+	bool boundaryfound; // objective boundary entity found
+	bool targetfound;   // separate interactable selected (USE/BREAK target)
+	Vector standpos;    // the point this bot walks to (volume center, target or ring)
+	float standradius;  // arrival radius around standpos
+	Vector trigcenter;  // center of the resolved trigger brush (zero if none)
+};
+
+static constexpr int NMRiH_CHAIN_DEBUG_SLOTS = 65;
+static NMRiHChainBotDebug s_chaindebug[NMRiH_CHAIN_DEBUG_SLOTS] = {};
+
+// NMRiH objectives live in nmrih_objective_boundary entities. The datamap dump of
+// CNMRiH_ObjectiveBoundary shows the input names "ObjectiveComplete",
+// "ObjectiveCompleteTriggerExtraction" and "ObjectiveFail" (there is NO "Complete" input).
+// The extension does NOT send those inputs: each objective has a genuine map-side completion
+// source (a touch trigger, a progress trigger, a door OnOpen, a counter) and the game fires
+// objective_complete itself once the bot physically performs it. sm_navbot_nmrih_obj_complete
+// used to force the input out; it is gone so the chain only advances on real completions.
+
+// Picks a nav area on a ring around the objective. Eight fake clients walked to the exact same
+// coordinate jam each other on the narrow NMRiH ledges, so the followers hold a ring instead.
+static Vector NMRiHStationPoint(CNMRiHBot* bot, const Vector& goal, float radius)
+{
+	if (TheNavMesh == nullptr)
+	{
+		return goal;
+	}
+
+	const int slot = bot->GetIndex() % 8;
+
+	if (slot == 0)
+	{
+		return goal;
+	}
+
+	const float angle = static_cast<float>(slot) * 45.0f * (M_PI_F / 180.0f);
+	const Vector probe = goal + Vector(cosf(angle) * radius, sinf(angle) * radius, 0.0f);
+	CNavArea* area = TheNavMesh->GetNearestNavArea(probe, 256.0f);
+
+	if (area == nullptr)
+	{
+		return goal;
+	}
+
+	const Vector center = area->GetCenter();
+
+	if ((center - goal).IsLengthGreaterThan(radius + 224.0f))
+	{
+		return goal;
+	}
+
+	return center;
+}
+
+AITask<CNMRiHBot>* CNMRiHBotMainTask::InitialNextTask(CNMRiHBot* bot)
+{
+	return nullptr;
+}
+
+CBaseEntity* CNMRiHBotMainTask::FindEntityByTarget(const char* targetname)
+{
+	if (targetname == nullptr || targetname[0] == '\0')
+	{
+		return nullptr;
+	}
+
+	int entity = UtilHelpers::FindEntityByTargetname(INVALID_EHANDLE_INDEX, targetname);
+
+	if (entity == INVALID_EHANDLE_INDEX)
+	{
+		return nullptr;
+	}
+
+	return UtilHelpers::GetEntity(entity);
+}
+
+// Resolves a brush model name such as "*439" back to the map entity that uses it. The offline
+// BSP analysis knows which completion trigger belongs to every objective but many of those
+// triggers are unnamed, so the model name is the only stable handle on them.
+CBaseEntity* CNMRiHBotMainTask::FindEntityByModel(const char* modelname)
+{
+	if (modelname == nullptr || modelname[0] == '\0')
+	{
+		return nullptr;
+	}
+
+	CBaseEntity* best = nullptr;
+
+	auto func = [&](int index, edict_t* edict, CBaseEntity* entity) -> bool
+	{
+		if (entity == nullptr)
+		{
+			return true;
+		}
+
+		ICollideable* collide = reinterpret_cast<IServerUnknown*>(entity)->GetCollideable();
+
+		if (collide == nullptr)
+		{
+			return true;
+		}
+
+		const model_t* model = collide->GetCollisionModel();
+
+		if (model == nullptr)
+		{
+			return true;
+		}
+
+		const char* name = modelinfo->GetModelName(model);
+
+		if (name == nullptr || std::strcmp(name, modelname) != 0)
+		{
+			return true;
+		}
+
+		best = entity;
+		return false;
+	};
+
+	UtilHelpers::ForEveryEdict(func);
+
+	return best;
+}
+
+CBaseEntity* CNMRiHBotMainTask::FindFirstCandidate(const std::string& candidates, const Vector& nearpos, Vector* origin)
+{
+	if (candidates.empty())
+	{
+		return nullptr;
+	}
+
+	// Candidates are comma separated targetnames (random spawners, item relays, props).
+	// Several maps keep more than one entity of the same name (the five finale gas cans,
+	// the randomized battery), so the NEAREST one to the current volume wins: that is
+	// always the one worth walking to first.
+	std::string token;
+	std::string list = candidates;
+	list.push_back(',');
+	CBaseEntity* best = nullptr;
+	float bestdistsqr = 1.0e12f;
+
+	for (char c : list)
+	{
+		if (c == ',' || c == ';' || c == ' ')
+		{
+			if (!token.empty())
+			{
+				CBaseEntity* entity = FindEntityByTarget(token.c_str());
+
+				if (entity != nullptr)
+				{
+					const float distsqr = (UtilHelpers::getWorldSpaceCenter(entity) - nearpos).LengthSqr();
+
+					if (distsqr < bestdistsqr)
+					{
+						bestdistsqr = distsqr;
+						best = entity;
+					}
+				}
+
+				token.clear();
+			}
+
+			continue;
+		}
+
+		token.push_back(c);
+	}
+
+	if (best != nullptr && origin != nullptr)
+	{
+		*origin = UtilHelpers::getWorldSpaceCenter(best);
+	}
+
+	return best;
+}
+
+// Real interaction targets per objective kind, discovered from the NMRiH server.dll
+// entity classes: BREAK touches func_physbox/func_breakable, USE drives
+// trigger_progress_use/func_button/trigger_keypad, CARRY picks item_*/tool_* up,
+// BURN welds through trigger_progress_weapon or burns func_breakable planks.
+// Kinds that are just "be somewhere" (MOVETO / ESCAPE / DEFEND) have no interactable.
+CBaseEntity* CNMRiHBotMainTask::FindObjectiveInteractable(NMRiHObjectiveKind kind, const Vector& around, float range, Vector* origin)
+{
+	static const char* breakclasses[] = { "func_physbox", "func_breakable", "func_door_rotating", "func_door" };
+	static const char* useclasses[] = { "trigger_progress_use", "trigger_keypad", "func_button", "func_door", "func_door_rotating" };
+	static const char* carryclasses[] = { "item_", "tool_", "prop_physics_", "prop_physics" };
+	static const char* burnclasses[] = { "trigger_progress_weapon", "func_breakable", "env_fire", "func_physbox" };
+	static const char* defendclasses[] = { "func_button", "trigger_progress_use", "func_door" };
+
+	const char** classes = nullptr;
+	int classcount = 0;
+
+	switch (kind)
+	{
+	case NMRiHObjectiveKind::USE:      classes = useclasses;   classcount = static_cast<int>(sizeof(useclasses) / sizeof(useclasses[0])); break;
+	case NMRiHObjectiveKind::BREAK:    classes = breakclasses; classcount = static_cast<int>(sizeof(breakclasses) / sizeof(breakclasses[0])); break;
+	case NMRiHObjectiveKind::CARRY:    classes = carryclasses; classcount = static_cast<int>(sizeof(carryclasses) / sizeof(carryclasses[0])); break;
+	case NMRiHObjectiveKind::BURN:     classes = burnclasses;  classcount = static_cast<int>(sizeof(burnclasses) / sizeof(burnclasses[0])); break;
+	case NMRiHObjectiveKind::DEFEND:   classes = defendclasses; classcount = static_cast<int>(sizeof(defendclasses) / sizeof(defendclasses[0])); break;
+	default: return nullptr; // MOVETO / ESCAPE / UNKNOWN: nothing to interact with.
+	}
+
+	CBaseEntity* best = nullptr;
+	float bestdistsqr = range * range;
+
+	auto func = [&](int index, edict_t* edict, CBaseEntity* entity) -> bool {
+		if (entity == nullptr)
+		{
+			return true;
+		}
+
+		const char* cls = gamehelpers->GetEntityClassname(entity);
+
+		if (cls == nullptr)
+		{
+			return true;
+		}
+
+		bool match = false;
+
+		for (int i = 0; i < classcount; i++)
+		{
+			const size_t namelen = std::strlen(classes[i]);
+
+			// item_/tool_ are prefixes, the rest are exact classnames.
+			if (namelen > 0 && classes[i][namelen - 1] == '_')
+			{
+				if (std::strncmp(cls, classes[i], namelen) == 0)
+				{
+					match = true;
+					break;
+				}
+			}
+			else if (std::strcmp(cls, classes[i]) == 0)
+			{
+				match = true;
+				break;
+			}
+		}
+
+		if (!match)
+		{
+			return true;
+		}
+
+		// Never target players or their owned entities.
+		if (extmanager->GetPlayerOfEntity(entity) != nullptr)
+		{
+			return true;
+		}
+
+		const float distsqr = (UtilHelpers::getWorldSpaceCenter(entity) - around).LengthSqr();
+
+		if (distsqr < bestdistsqr)
+		{
+			bestdistsqr = distsqr;
+			best = entity;
+		}
+
+		return true;
+	};
+
+	UtilHelpers::ForEveryEdict(func);
+
+	if (best != nullptr && origin != nullptr)
+	{
+		*origin = UtilHelpers::getWorldSpaceCenter(best);
+	}
+
+	return best;
+}
+
+// Nearest unowned hand tool of the exact class (tool_welder / tool_extinguisher) to a
+// point. The maps scatter these tools as randomizable pickups and the progress-weapon
+// brushes refuse to fill without one, so a tool objective fetches it before welding.
+CBaseEntity* CNMRiHBotMainTask::FindGroundTool(const char* toolclass, const Vector& around, Vector* origin)
+{
+	if (toolclass == nullptr || toolclass[0] == '\0')
+	{
+		return nullptr;
+	}
+
+	CBaseEntity* best = nullptr;
+	float bestdistsqr = 1.0e12f;
+
+	auto func = [&](int index, edict_t* edict, CBaseEntity* entity) -> bool {
+		if (entity == nullptr)
+		{
+			return true;
+		}
+
+		const char* cls = gamehelpers->GetEntityClassname(entity);
+
+		if (cls == nullptr || std::strcmp(cls, toolclass) != 0)
+		{
+			return true;
+		}
+
+		// A tool somebody already carries (this bot included - the inventory scan runs
+		// first) is not lying on the ground.
+		const int entindex = gamehelpers->EntityToBCompatRef(entity);
+
+		if (entindex > 0 && UtilHelpers::GetOwnerEntity(entindex).has_value())
+		{
+			return true;
+		}
+
+		const float distsqr = (UtilHelpers::getWorldSpaceCenter(entity) - around).LengthSqr();
+
+		if (distsqr < bestdistsqr)
+		{
+			bestdistsqr = distsqr;
+			best = entity;
+		}
+
+		return true;
+	};
+
+	UtilHelpers::ForEveryEdict(func);
+
+	if (best != nullptr && origin != nullptr)
+	{
+		*origin = UtilHelpers::getWorldSpaceCenter(best);
+	}
+
+	return best;
+}
+
+// NMRiH 1.11 fire extinguisher overhaul: with the extinguisher in hand the hose is a
+// separate mode. Attack2 equips the hose (m_bHoseEquipped on DT_NMRiH_Extinguisher)
+// and only a held Attack1 THEN sprays (m_bHoseFiring) - the spray is what a
+// trigger_progress_weapon with valid_weapon1=tool_extinguisher actually counts, and
+// m_bUsingProgressTrigger only ever sets while the stream runs. A bot that only holds
+// Attack1 on the stowed extinguisher never produces a stream, so the bar stays at
+// zero no matter how long it stands in the brush (observed: atk=1 held for 40s with
+// hose=0 firing=0 usingprog=0). Welders have no hose and must keep the plain +attack.
+static bool ExtinguisherHoseStowed(CNMRiHBot* bot)
+{
+	CBaseEntity* weapon = bot->GetActiveWeapon();
+
+	if (weapon == nullptr)
+	{
+		return false;
+	}
+
+	const char* cls = gamehelpers->GetEntityClassname(weapon);
+
+	if (cls == nullptr || std::strcmp(cls, "tool_extinguisher") != 0)
+	{
+		return false;
+	}
+
+	int stowed = 1;
+
+	if (!entprops->GetEntProp(weapon, Prop_Send, "m_bHoseEquipped", stowed))
+	{
+		return false;
+	}
+
+	return stowed == 0;
+}
+
+// Objective-hold priority gate: the combat branch in OnTaskUpdate must yield so the
+// objective block can run while either of these holds is active -
+// 1) the chain's current entry is a tool objective (BURN/USE) whose completion brush is
+//    a trigger_progress_weapon or trigger_progress_use and this bot stands within work
+//    range with line of sight to it (the sustained +attack weld / +use press), or
+// 2) the entry is a CARRY objective whose pickup prop is within use range and not yet
+//    picked up (the ForcePlayerUse pickup).
+// On nmo_suzhou both the obj11 alley welder point and the obj06 gas can lie in zombie
+// hotspots: any visible zombie inside the engage bubble used to keep the bot fighting
+// forever, the objective block at the bottom of OnTaskUpdate was never reached, and the
+// weld bar / pickup never happened. This only decides which behaviour gets the update -
+// the game still fires objective_complete from the real weld / delivery, nothing forced.
+bool CNMRiHBotMainTask::ShouldHoldWeldSpot(CNMRiHBot* bot)
+{
+	CNMRiHMod* nmrimod = CNMRiHMod::GetNMRiHMod();
+
+	if (nmrimod == nullptr)
+	{
+		return false;
+	}
+
+	CNMRiHObjectiveTable* table = nmrimod->GetObjectiveTable();
+
+	if (table == nullptr || !table->IsLoaded() || m_objindex < 0 ||
+		m_objindex >= static_cast<int>(table->Size()))
+	{
+		return false;
+	}
+
+	const NMRiHObjectiveEntry* entry = table->Get(static_cast<size_t>(m_objindex));
+
+	if (entry == nullptr ||
+		(entry->kind != NMRiHObjectiveKind::BURN && entry->kind != NMRiHObjectiveKind::USE &&
+		 entry->kind != NMRiHObjectiveKind::CARRY))
+	{
+		return false;
+	}
+
+	// Same trigmodel resolution as RunTableObjective: the comma separated list is split
+	// into entity model names, the current slot is worked first and the search falls
+	// forward to the first slot that resolves to a live entity.
+	char trigbuf[8][64];
+	int trigcount = 0;
+
+	{
+		const char* p = entry->trigmodel.c_str();
+
+		while (*p != '\0' && trigcount < 8)
+		{
+			while (*p == ' ' || *p == ',')
+			{
+				++p;
+			}
+
+			if (*p == '\0')
+			{
+				break;
+			}
+
+			size_t n = 0;
+
+			while (p[n] != '\0' && p[n] != ',' && n < 63)
+			{
+				++n;
+			}
+
+			size_t m = n;
+
+			while (m > 0 && (p[m - 1] == ' ' || p[m - 1] == '\t'))
+			{
+				--m;
+			}
+
+			if (m > 0)
+			{
+				std::memcpy(trigbuf[trigcount], p, m);
+				trigbuf[trigcount][m] = '\0';
+				++trigcount;
+			}
+
+			p += n;
+		}
+	}
+
+	if (trigcount == 0)
+	{
+		return false;
+	}
+
+	int slot = m_objtrigidx;
+
+	if (slot < 0 || slot >= trigcount)
+	{
+		slot = 0;
+	}
+
+	CBaseEntity* trig = nullptr;
+
+	for (int i = 0; i < trigcount; ++i)
+	{
+		trig = FindEntityByModel(trigbuf[(slot + i) % trigcount]);
+
+		if (trig != nullptr)
+		{
+			break;
+		}
+	}
+
+	if (trig == nullptr)
+	{
+		return false;
+	}
+
+	// CARRY pickup hold: the props (gas cans, IEDs, batteries) lie in zombie hotspots,
+	// and a preempting combat branch stops RunTableObjective from ever reaching the
+	// ForcePlayerUse pickup - the item then stays on the ground for the whole round
+	// (observed on nmo_suzhou obj06: the leader stood 16u from the gas can inside a
+	// Combat(AttackMove) task while the chain sat still). Hold only while the bot is at
+	// the pickup point and has not picked up yet; after the pickup normal combat resumes
+	// (the carried prop follows the bot anyway). Resolve exactly like RunTableObjective:
+	// the locked target index first, then the candidate nearest the completion volume.
+	if (entry->kind == NMRiHObjectiveKind::CARRY && !m_objinteractset)
+	{
+		CBaseEntity* carrytarget = nullptr;
+		Vector carryorigin(0.0f, 0.0f, 0.0f);
+
+		if (m_objtargetidx > 0)
+		{
+			carrytarget = UtilHelpers::GetEntity(m_objtargetidx);
+
+			if (carrytarget != nullptr)
+			{
+				carryorigin = UtilHelpers::getWorldSpaceCenter(carrytarget);
+			}
+		}
+
+		if (carrytarget == nullptr)
+		{
+			carrytarget = FindFirstCandidate(entry->candidates, UtilHelpers::getWorldSpaceCenter(trig), &carryorigin);
+		}
+
+		return carrytarget != nullptr && bot->GetRangeTo(carryorigin) <= 150.0f;
+	}
+
+	const char* wcls = gamehelpers->GetEntityClassname(trig);
+
+	// Both progress-brush flavours count: the weapon weld (+attack) and the use valve /
+	// rope / radio button (+use) each need their sustained press to run uninterrupted.
+	if (wcls == nullptr ||
+		(std::strcmp(wcls, "trigger_progress_weapon") != 0 &&
+		 std::strcmp(wcls, "trigger_progress_use") != 0))
+	{
+		return false;
+	}
+
+	const Vector trigcenter = UtilHelpers::getWorldSpaceCenter(trig);
+
+	// Same arrival test as RunTableObjective: weld range plus a clear shot. The door
+	// plate carrying the weld point counts as clear (hit on the brush itself or a trace
+	// that ends right at it).
+	if (bot->GetRangeTo(trigcenter) > 128.0f)
+	{
+		return false;
+	}
+
+	trace_t tr;
+	trace::line(bot->GetEyeOrigin(), trigcenter, MASK_SHOT, bot->GetEntity(), COLLISION_GROUP_NONE, tr);
+
+	const CBaseEntity* hit = tr.m_pEnt;
+	const bool weldlos = !tr.DidHit() || hit == trig || tr.fraction >= 0.75f;
+
+	return weldlos;
+}
+
+TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const CNMRiHObjectiveTable* table, const NMRiHObjectiveEntry* entry)
+{
+	if (entry == nullptr)
+	{
+		return AITask<CNMRiHBot>::Continue();
+	}
+
+	// Tell EnsureArmed whether the chain currently needs the hand tool held: while the
+	// flag is set the active welder/extinguisher is protected from the sidearm ->
+	// primary upgrade, and the upgrade switches back once the chain moves on.
+	bot->SetToolObjectiveActive(!entry->tool.empty());
+
+	// The lowest indexed living bot walks the exact spot; computed once here because
+	// both the target search and the follower ring below depend on it.
+	const bool leader = bot->IsObjectiveLeader();
+
+	CBaseEntity* boundary = FindEntityByTarget(entry->boundary.c_str());
+	CNMRiHMod* nmrimod = CNMRiHMod::GetNMRiHMod();
+
+	// The table boundary name is often empty or renamed; let the mod resolve the objective entity
+	// through the targetname variants the maps actually use.
+	if (boundary == nullptr && nmrimod != nullptr)
+	{
+		boundary = nmrimod->ResolveObjectiveBoundary(m_objindex);
+	}
+	Vector pos = entry->hasgoal ? entry->goal : bot->GetAbsOrigin();
+	bool haspos = entry->hasgoal;
+	int objectivecount = static_cast<int>(table->Size());
+
+	if (bot->IsDebugging(BOTDEBUG_TASKS))
+	{
+		bot->DebugPrintToConsole(255, 180, 0, "[NMRiH] Objective %i/%i: \"%s\" kind=%s\n", m_objindex + 1, objectivecount,
+			entry->key.c_str(), CNMRiHObjectiveTable::KindToString(entry->kind));
+	}
+
+	if (boundary != nullptr)
+	{
+		pos = UtilHelpers::getWorldSpaceCenter(boundary);
+		haspos = true;
+	}
+
+	// The map's own completion trigger(s) for this objective (brush model names taken
+	// from the offline BSP analysis, e.g. "*439"). Some objectives complete through
+	// more than one volume - nmo_suzhou obj02 has three exit touches, obj21 delivers a
+	// gas can to two separate fill points - so trigmodel is a comma separated list that
+	// the chain works one volume at a time. Physically standing inside the CURRENT
+	// volume is what makes the game fire objective_complete; the extension never sends
+	// ObjectiveComplete itself, so the index only moves on a real completion.
+	char trigbuf[8][64];
+	int trigcount = 0;
+
+	{
+		const char* p = entry->trigmodel.c_str();
+
+		while (*p != '\0' && trigcount < 8)
+		{
+			while (*p == ' ' || *p == ',')
+			{
+				++p;
+			}
+
+			if (*p == '\0')
+			{
+				break;
+			}
+
+			size_t n = 0;
+
+			while (p[n] != '\0' && p[n] != ',' && n < 63)
+			{
+				++n;
+			}
+
+			size_t m = n;
+
+			while (m > 0 && (p[m - 1] == ' ' || p[m - 1] == '\t'))
+			{
+				--m;
+			}
+
+			if (m > 0)
+			{
+				std::memcpy(trigbuf[trigcount], p, m);
+				trigbuf[trigcount][m] = '\0';
+				++trigcount;
+			}
+
+			p += n;
+		}
+	}
+
+	if (m_objtrigidx >= trigcount)
+	{
+		m_objtrigidx = 0;
+	}
+
+	CBaseEntity* trig = nullptr;
+
+	// Work the current slot; when its volume does not exist yet (the same objective
+	// spawns it later through a point_template), fall forward to the first slot that
+	// resolves instead of dropping to the boundary center.
+	for (int i = 0; i < trigcount; ++i)
+	{
+		const int slot = (m_objtrigidx + i) % trigcount;
+		trig = FindEntityByModel(trigbuf[slot]);
+
+		if (trig != nullptr)
+		{
+			break;
+		}
+	}
+
+	Vector trigcenter(0.0f, 0.0f, 0.0f);
+	float trigradius = 0.0f;
+
+	if (trig != nullptr)
+	{
+		trigcenter = UtilHelpers::getWorldSpaceCenter(trig);
+		Vector mins, maxs;
+		UtilHelpers::getEntityBounds(trig, mins, maxs);
+		const Vector size = maxs - mins;
+		float half = size.x;
+
+		if (size.y < half)
+		{
+			half = size.y;
+		}
+
+		if (size.z < half)
+		{
+			half = size.z;
+		}
+
+		half *= 0.5f;
+		trigradius = half < 16.0f ? 16.0f : (half > 160.0f ? 160.0f : half);
+		pos = trigcenter;
+		haspos = true;
+	}
+
+	const float radius = entry->radius > 32.0f ? entry->radius : 320.0f;
+	const float touchradius = trigradius > 0.0f ? trigradius : radius;
+
+	Vector targetorigin(0.0f, 0.0f, 0.0f);
+	CBaseEntity* target = nullptr;
+
+	// One bot carries the prop: eight fake clients chasing the same battery would only
+	// juggle it in and out of their hands, so followers hold their ring point instead
+	// and leave the pickup to the leader.
+	const bool soloPickup = entry->kind == NMRiHObjectiveKind::CARRY && !leader;
+
+	if (!soloPickup)
+	{
+		// Once an objective starts interacting with an entity it stays locked to that entity:
+		// a broken door or a consumed item has to read as "gone", not as "grab whatever
+		// breakable happens to be nearest now".
+		if (m_objtargetidx > 0)
+		{
+			target = UtilHelpers::GetEntity(m_objtargetidx);
+
+			if (target != nullptr)
+			{
+				targetorigin = UtilHelpers::getWorldSpaceCenter(target);
+			}
+			else
+			{
+				m_objtargetidx = 0;
+
+				// The locked item is gone - delivered and removed by the map's own
+				// !activator Kill output (nmo_suzhou gas cans, flare launcher). Drop the
+				// pickup state too so the next delivery fetches a fresh prop instead of
+				// standing at the volume empty handed forever.
+				if (entry->kind == NMRiHObjectiveKind::CARRY)
+				{
+					m_objinteractset = false;
+					m_objinteracttimer.Invalidate();
+					m_objlastcarrypress = -1000.0f;
+					m_objcarrypressstart = -1000.0f;
+				}
+			}
+		}
+
+		if (target == nullptr)
+		{
+			// Nearest candidate to the CURRENT completion volume: multi-volume entries
+			// rotate the volume, and each rotation re-aims the fetch at the next prop.
+			target = FindFirstCandidate(entry->candidates, pos, &targetorigin);
+
+			// The offline table candidates are sometimes stale (entities renamed or removed by the
+			// map author). A CARRY objective still falls back to the nearest prop of the right
+			// class near the completion trigger so the bot performs a genuine pickup instead of
+			// idling. USE/BURN never do: their completion brush IS the target (the offline
+			// trigmodel column says exactly where to stand), and a nearby door found by class
+			// would drag the bot off the volume the progress bar only fills inside.
+			if (target == nullptr && haspos && entry->kind == NMRiHObjectiveKind::CARRY)
+			{
+				target = FindObjectiveInteractable(entry->kind, pos, radius * 2.0f, &targetorigin);
+			}
+		}
+	}
+
+	// Kinds whose game state only advances through a real interaction with an entity: the
+	// bot has to use / break / carry / burn something before the map's own logic fires
+	// objective_complete for it.
+	const bool needinteraction = entry->kind == NMRiHObjectiveKind::USE
+		|| entry->kind == NMRiHObjectiveKind::BREAK
+		|| entry->kind == NMRiHObjectiveKind::CARRY
+		|| entry->kind == NMRiHObjectiveKind::BURN;
+
+	// Followers hold a ring point around the objective; only the leader walks the exact
+	// spot. A carry objective is solo work as well: its followers ring up around the
+	// volume instead of crowding the drop-off point and shoving the leader out of it.
+	const bool ringfollower = !needinteraction || entry->kind == NMRiHObjectiveKind::CARRY;
+
+	if (haspos && ringfollower && nmrih_station_spread.GetBool() && !leader)
+	{
+		const float ring = 128.0f + 48.0f * static_cast<float>(bot->GetIndex() % 3);
+		pos = NMRiHStationPoint(bot, pos, ring);
+	}
+
+	// The interaction counts as performed once the bot has stood at the entity for a few
+	// seconds, or as soon as the entity itself is gone (broken door, consumed item). BREAK
+	// never times out: the completion trigger behind a barricade only exists after the
+	// barricade has actually been destroyed.
+	const bool interactiondone = !needinteraction || target == nullptr ||
+		(entry->kind != NMRiHObjectiveKind::BREAK && m_objinteractset && m_objinteracttimer.IsElapsed());
+
+	// Where this objective is actually performed: the interactable while the interaction has
+	// not run yet, the map's completion trigger volume otherwise. A carried item is walked to
+	// the drop-off point once it has been picked up.
+	const bool carrypicked = entry->kind == NMRiHObjectiveKind::CARRY && m_objinteractset;
+	const bool usestand = needinteraction && target != nullptr && !carrypicked && !interactiondone;
+	const Vector standpos = usestand ? targetorigin : pos;
+	// Stand inside the volume when the target IS the completion trigger (progress weapons
+	// only fill while the player is within the brush), a loose ring around other entities.
+	float standradius = usestand ? (target == trig ? touchradius : 200.0f) : touchradius;
+
+	// A wall-mounted device (func_button, keypad) cannot be entered like a floor volume,
+	// so acting on one accepts a generous press range instead of the brush half extent;
+	// progress brushes keep the strict radius because their bar only fills inside.
+	if (usestand && target == trig && target != nullptr && standradius < 128.0f)
+	{
+		const char* tcls = gamehelpers->GetEntityClassname(target);
+
+		if (tcls != nullptr && std::strstr(tcls, "progress") == nullptr)
+		{
+			standradius = 128.0f;
+		}
+	}
+
+	// Not there yet: walk to the objective (or into the completion volume). The leader has to
+	// be physically inside the trigger brush - standing next to it never fires it.
+	const bool inside = trig != nullptr &&
+		UtilHelpers::pointIsWithinTrigger(trig, UtilHelpers::getWorldSpaceCenter(bot->GetEntity()));
+
+	// trigger_progress_weapon brushes (nmo_suzhou obj11 welder point) are welded from the
+	// outside: the map seals the brush into a closed door about 60u above the floor, so
+	// neither the leader's "body center inside the brush" test nor the follower's tight
+	// radius can ever be met from ground level. A real player stands in front of the door,
+	// aims at the brush and holds +attack with the welder - the beam hits the brush and the
+	// progress bar fills. Mirror exactly that state: arrived once the bot is within weld
+	// range AND has line of sight to the brush, which is also all the sustained-attack
+	// fallback in the USE/BURN case below needs.
+	bool progressweld = false;
+	bool weldlos = false;
+	bool progresseuse = false;
+
+	if (trig != nullptr && (target == nullptr || target == trig))
+	{
+		const char* wcls = gamehelpers->GetEntityClassname(trig);
+
+		if (wcls != nullptr && std::strcmp(wcls, "trigger_progress_weapon") == 0)
+		{
+			progressweld = true;
+
+			trace_t tr;
+			trace::line(bot->GetEyeOrigin(), trigcenter, MASK_SHOT, bot->GetEntity(), COLLISION_GROUP_NONE, tr);
+
+			// Clear when nothing blocks the shot, the brush itself is hit, or the hit sits
+			// right at the brush - the door plate carrying the weld point counts as clear.
+			CBaseEntity* hit = tr.m_pEnt;
+			weldlos = !tr.DidHit() || hit == trig || tr.fraction >= 0.75f;
+		}
+		else if (wcls != nullptr && std::strcmp(wcls, "trigger_progress_use") == 0)
+		{
+			// Same structural problem as the weld brush (nmo_suzhou obj09 canal valve):
+			// a tiny wall-mounted brush the leader's body can never enter, whose progress
+			// only fills under a sustained use press. Treat it like the weld: work it from
+			// use range with a clear shot instead of demanding the inside test.
+			progresseuse = true;
+
+			trace_t tr;
+			trace::line(bot->GetEyeOrigin(), trigcenter, MASK_SHOT, bot->GetEntity(), COLLISION_GROUP_NONE, tr);
+
+			CBaseEntity* hit = tr.m_pEnt;
+			weldlos = !tr.DidHit() || hit == trig || tr.fraction >= 0.75f;
+		}
+		else if (wcls != nullptr && (std::strcmp(wcls, "func_button") == 0 ||
+			std::strcmp(wcls, "momentary_rot_button") == 0))
+		{
+			// Wall-mounted button (nmo_suzhou obj18 finale radio button): a 30x50x18
+			// brush high on the wall whose bbox the leader's body center only grazes when
+			// he happens to crouch at the exact spot - pointIsWithinTrigger then flickers
+			// and the arrival gate never opens, so the press code below never runs. Work
+			// it from use range with a clear shot, exactly like the progress-use valve.
+			progresseuse = true;
+
+			trace_t tr;
+			trace::line(bot->GetEyeOrigin(), trigcenter, MASK_SHOT, bot->GetEntity(), COLLISION_GROUP_NONE, tr);
+
+			CBaseEntity* hit = tr.m_pEnt;
+			weldlos = !tr.DidHit() || hit == trig || tr.fraction >= 0.75f;
+		}
+	}
+
+	const bool arrived = progressweld
+		? (bot->GetRangeTo(trigcenter) <= 128.0f && weldlos)
+		: (progresseuse
+			? (bot->GetRangeTo(trigcenter) <= 128.0f && weldlos)
+			: (usestand ? (bot->GetRangeTo(standpos) <= standradius)
+				: ((trig != nullptr && leader) ? inside : (bot->GetRangeTo(standpos) <= standradius))));
+
+	// Multi-volume objectives rotate through the trigmodel list: hold the current volume
+	// for a few seconds (long enough for a touch trigger, a prop delivery or a progress
+	// bar to fire), then move on to the next one. The hold only arms while the bot is
+	// actually standing AT the volume - fetching the next prop must not restart it, or a
+	// two-delivery objective would ping-pong between the prop spawn and volume one. When
+	// the bot cannot even REACH the current volume, a route timeout rotates as well, but
+	// only after the walk stopped making real progress, so a long healthy route is never
+	// mistaken for a blocked one. The cap leaves a couple of extra passes so a volume
+	// whose first touch fired late still gets another visit.
+	if (trigcount > 1 && m_objtrigrots < trigcount + 2)
+	{
+		int nextslot = -1;
+
+		if (arrived)
+		{
+			m_objtrigroutedist = 0.0f;
+			// At the volume when standing on the completion brush itself, or when no
+			// separate interactable pulls the bot away (a prop fetch must not arm the hold).
+			const bool atvolume = !usestand || target == trig;
+
+			if (atvolume && !m_objtrigarrived)
+			{
+				m_objtrigarrived = true;
+				m_objtrigwait.Start(6.0f);
+			}
+			else if (m_objtrigarrived && m_objtrigwait.IsElapsed())
+			{
+				nextslot = m_objtrigidx;
+			}
+		}
+		else
+		{
+			m_objtrigarrived = false;
+			const float dist = bot->GetRangeTo(standpos);
+
+			if (m_objtrigroutedist <= 0.0f || dist < m_objtrigroutedist - 96.0f)
+			{
+				m_objtrigroutedist = dist;
+				m_objtrigroutetimer.Start(30.0f);
+			}
+			else if (m_objtrigroutetimer.IsElapsed())
+			{
+				nextslot = m_objtrigidx;
+			}
+		}
+
+		if (nextslot >= 0)
+		{
+			m_objtrigidx = (m_objtrigidx + 1) % trigcount;
+			++m_objtrigrots;
+			m_objtrigarrived = false;
+			m_objtrigwait.Start(6.0f);
+			m_objtrigroutetimer.Start(30.0f);
+			m_objtrigroutedist = 0.0f;
+		}
+	}
+	else if (trigcount > 1 && boundary != nullptr && !arrived)
+	{
+		// The cap exists so a reachable volume list cannot ping-pong forever, but
+		// it used to freeze the bot on the last slot even when that volume can
+		// never be walked to (nmo_suzhou obj02 slot *456 sits behind the sealed
+		// station door, so all eight bots idled at the door once rot hit the cap).
+		// Past the cap, a stalled walk therefore falls back to the volume the
+		// game's own objective boundary points at - that is where the map really
+		// expects the objective to be performed - while a bot that is actually
+		// standing at its volume keeps holding it as before.
+		const float dist = bot->GetRangeTo(standpos);
+
+		if (m_objtrigroutedist <= 0.0f || dist < m_objtrigroutedist - 96.0f)
+		{
+			m_objtrigroutedist = dist;
+			m_objtrigroutetimer.Start(30.0f);
+		}
+		else if (m_objtrigroutetimer.IsElapsed())
+		{
+			const Vector bcenter = UtilHelpers::getWorldSpaceCenter(boundary);
+			int best = -1;
+			float bestdist = 0.0f;
+
+			for (int i = 0; i < trigcount; ++i)
+			{
+				CBaseEntity* vol = FindEntityByModel(trigbuf[i]);
+
+				if (vol == nullptr)
+				{
+					continue;
+				}
+
+				const float d = (UtilHelpers::getWorldSpaceCenter(vol) - bcenter).Length();
+
+				if (best < 0 || d < bestdist)
+				{
+					best = i;
+					bestdist = d;
+				}
+			}
+
+			if (best >= 0 && best != m_objtrigidx)
+			{
+				m_objtrigidx = best;
+				m_objtrigarrived = false;
+				m_objtrigroutedist = 0.0f;
+			}
+
+			// Re-arm regardless: if the boundary itself points at an unreachable
+			// volume the bot must keep waiting instead of hot-looping the scan.
+			m_objtrigwait.Start(6.0f);
+			m_objtrigroutetimer.Start(30.0f);
+		}
+	}
+
+	// Refresh the snapshot behind sm_navbot_nmrih_objstatus with everything the
+	// arrival test just used (leader role, brush test, stand point, volume center).
+	{
+		const int slot = bot->GetIndex();
+
+		if (slot >= 0 && slot < NMRiH_CHAIN_DEBUG_SLOTS)
+		{
+			NMRiHChainBotDebug& dbg = s_chaindebug[slot];
+			dbg.index = m_objindex;
+			dbg.trigidx = m_objtrigidx;
+			dbg.trigrots = m_objtrigrots;
+			dbg.arrived = m_objtrigarrived;
+			dbg.time = gpGlobals->curtime;
+			dbg.leader = leader;
+			dbg.inside = inside;
+			dbg.progressweld = progressweld;
+			dbg.weldlos = weldlos;
+			dbg.trigfound = (trig != nullptr);
+			dbg.boundaryfound = (boundary != nullptr);
+			dbg.targetfound = (target != nullptr);
+			dbg.standpos = standpos;
+			dbg.standradius = standradius;
+			dbg.trigcenter = trigcenter;
+		}
+	}
+
+	// Doors and buttons get a +use both on the way and while holding the volume: several
+	// completion rooms only open from a button next to the trigger (nmo_suzhou battery
+	// barricade gate) or a door the map never opens by itself (office, crosscanal house).
+	// Only door/button/gate classnames are pressed so a walk never scoops up a loose prop.
+	if (gpGlobals->curtime - m_objlastenrouteuse >= 1.2f)
+	{
+		m_objlastenrouteuse = gpGlobals->curtime;
+
+		if (CBaseEntity* blocker = bot->FindNearestUseEntity(160.0f))
+		{
+			const char* bcls = gamehelpers->GetEntityClassname(blocker);
+
+			if (bcls != nullptr && (std::strstr(bcls, "door") != nullptr ||
+				std::strstr(bcls, "button") != nullptr || std::strstr(bcls, "gate") != nullptr))
+			{
+				bot->ForcePlayerUse(blocker);
+			}
+		}
+	}
+
+	// Tool-gated objectives (welder / extinguisher barricades): the hand tool often lies
+	// far from the completion volume, so the fetch runs BEFORE the arrival gate below -
+	// otherwise the bot would ping-pong between the volume and the tool and never actually
+	// pick it up. Once held, ActivateToolIfHeld keeps it the active weapon every think.
+	if (!entry->tool.empty() && !bot->ActivateToolIfHeld(entry->tool.c_str()))
+	{
+		// Reliable fallback first (rate-limited inside to one grant per 5s): NMRiH hand
+		// tools never enter m_hMyWeapons on pickup and carry no m_hOwnerEntity, so the
+		// ground-tool path below can hand the bot a welder it can never activate and the
+		// objective would chase welders forever. Granting the tool directly puts it where
+		// ActivateToolIfHeld can see it. This never fakes the objective - the game still
+		// fires objective_complete from the real weld. Running it before the fetch return
+		// keeps a far-tool chase from looping when the pickup never activates.
+		bot->EnsureToolGranted(entry->tool.c_str());
+
+		Vector toolorigin(0.0f, 0.0f, 0.0f);
+		CBaseEntity* tool = FindGroundTool(entry->tool.c_str(), pos, &toolorigin);
+
+		if (tool != nullptr)
+		{
+			const bool nearTool = bot->GetRangeTo(toolorigin) <= 120.0f;
+
+			// Only leave the completion volume to fetch a distant tool while we have not
+			// arrived yet. Once at the brush, work the volume in place: pick up a nearby
+			// tool if one lies within use range, otherwise act on the brush anyway. Walking
+			// off to a far welder on every think would ping-pong the bot away from the brush
+			// and the progress bar would never fill.
+			if (!nearTool && !arrived)
+			{
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, toolorigin, "NMRiH ToolFetch", false, false),
+					"Fetching the objective tool!");
+			}
+
+			if (nearTool)
+			{
+				// Pick the tool up with +use; ActivateToolIfHeld activates it (from the
+				// inventory array or from the owned world entity) on a later think.
+				bot->ForcePlayerUse(tool);
+			}
+
+			// Fall through to the arrival check and the weld/use logic on this same think.
+		}
+
+		// No tool anywhere on the map: keep working the objective so the stall stays
+		// visible in the diagnostic log instead of vanishing behind a silent return.
+	}
+
+	if (!arrived)
+	{
+		// Weld / progress-use objective: the completion brush is sealed inside a closed
+		// door or mounted on a wall and can never be walked into. Once the bot is already
+		// within work range, walking to the brush center only presses it against the
+		// geometry (worse line of sight, stalled thinks); hold the current spot with an
+		// immediately-completing go-to instead, so the next think re-checks line of sight
+		// and starts the sustained weld / use the moment it clears.
+		if ((progressweld || progresseuse) && bot->GetRangeTo(trigcenter) <= 128.0f)
+		{
+			return AITask<CNMRiHBot>::PauseFor(
+				new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, bot->GetAbsOrigin(), "NMRiH Weld Hold", false, false, false, 4.0f),
+				"Holding the weld spot!");
+		}
+
+		return AITask<CNMRiHBot>::PauseFor(
+			new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, standpos, "NMRiH Objective", false, false),
+			"Moving to table objective!");
+	}
+
+	// Set while an objective action has to repeat every think until the game reports the
+	// completion (see the tail below): the sustained +attack of a trigger_progress_weapon
+	// weld, and the CARRY hold that keeps a carrier from wandering off the drop point.
+	bool objhold = false;
+
+	switch (entry->kind)
+	{
+	case NMRiHObjectiveKind::USE:
+	case NMRiHObjectiveKind::BURN:
+	{
+		// The hand tool (if the entry needs one) was already fetched and activated by the
+		// gate before the arrival check, so the volume work below runs with the tool held.
+
+		// Keep acting on the entity only while the interaction is still running, or while the
+		// bot is still next to it (a progress trigger needs the sustained press). Never chase
+		// the entity away from the completion volume in the second phase.
+		if (target != nullptr && (!interactiondone || bot->GetRangeTo(targetorigin) <= 150.0f))
+		{
+			const char* tcls = gamehelpers->GetEntityClassname(target);
+
+			if (bot->GetRangeTo(targetorigin) > 150.0f)
+			{
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, targetorigin, "NMRiH UseTarget", false, false),
+					"Moving closer to the objective entity!");
+			}
+
+			// Standing at the entity and acting on it: the map's own outputs fire once the
+			// action has been performed (door opened, progress bar filled, ...).
+			if (!m_objinteractset)
+			{
+				m_objinteractset = true;
+				m_objinteracttimer.Start(6.0f);
+				m_objtargetidx = UtilHelpers::IndexOfEntity(target);
+			}
+
+			// trigger_progress_weapon (nmo_suzhou welder brush) needs a sustained attack
+			// with the held weapon, not a use input: the game's progress bar only fills
+			// while +attack is held inside the volume. The extinguisher additionally
+			// needs its hose equipped first (Attack2) or the spray never starts.
+			// The FGD defines use_length as "hold USE", so +use is held as well: the
+			// observed m_bUsingProgressTrigger never set with +attack alone.
+			if (tcls != nullptr && std::strcmp(tcls, "trigger_progress_weapon") == 0)
+			{
+				bot->GetControlInterface()->PressUseButton(0.5f);
+
+				if (trig != nullptr)
+				{
+					bot->ForcePlayerUse(trig);
+				}
+
+				if (ExtinguisherHoseStowed(bot))
+				{
+					bot->GetControlInterface()->PressSecondaryAttackButton(0.3f);
+					bot->GetControlInterface()->AimAt(targetorigin, IPlayerController::LOOK_CRITICAL, 0.5f, "Equipping the extinguisher hose!");
+				}
+				else
+				{
+					bot->GetControlInterface()->PressAttackButton(0.5f);
+					bot->GetControlInterface()->AimAt(targetorigin, IPlayerController::LOOK_CRITICAL, 0.5f, "Welding through the progress trigger!");
+				}
+				objhold = true;
+				break;
+			}
+
+			// trigger_keypad fires keycode_enter when used (nmo_suzhou finale radio button
+			// chain): the game opens the keypad on use and closes on KeypadClose.
+			if (tcls != nullptr && std::strcmp(tcls, "trigger_keypad") == 0)
+			{
+				bot->ForcePlayerUse(target);
+				bot->GetControlInterface()->PressUseButton(1.0f);
+				break;
+			}
+
+			// A BURN objective whose target is a breakable barricade (nmo_suzhou
+			// burn_barricade_* planks and beams) is finished by destroying it with real
+			// damage instead of a use press.
+			if (entry->kind == NMRiHObjectiveKind::BURN && tcls != nullptr &&
+				(std::strcmp(tcls, "func_breakable") == 0 || std::strcmp(tcls, "func_physbox") == 0))
+			{
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedBreakEntityTask<CNMRiHBot, CBaseBotPathCost>(target),
+					"Burning through the objective barricade!");
+			}
+
+			// Fire the entity's own use input with the bot as activator on every think
+			// while the action timer runs. Hold-to-use objectives (trigger_progress_use
+			// valves, doors, radio buttons) need the sustained press that a fake client's
+			// usercmd stream never delivers.
+			bot->ForcePlayerUse(target);
+			break;
+		}
+
+		// No separate entity selected: the completion brush itself is the work. A
+		// progress-weapon volume (welder / extinguisher barricade) only fills while
+		// +attack is held inside it, so stand in the brush and weld; any other volume
+		// gets a sustained +use (rope untie, radio button, truck puller).
+		if (target == nullptr && trig != nullptr)
+		{
+			const char* vcls = gamehelpers->GetEntityClassname(trig);
+
+			if (vcls != nullptr && std::strcmp(vcls, "trigger_progress_weapon") == 0)
+			{
+				bot->GetControlInterface()->PressUseButton(0.5f);
+				bot->ForcePlayerUse(trig);
+
+				if (ExtinguisherHoseStowed(bot))
+				{
+					bot->GetControlInterface()->PressSecondaryAttackButton(0.3f);
+					bot->GetControlInterface()->AimAt(trigcenter, IPlayerController::LOOK_CRITICAL, 0.5f, "Equipping the extinguisher hose!");
+				}
+				else
+				{
+					bot->GetControlInterface()->PressAttackButton(0.5f);
+					bot->GetControlInterface()->AimAt(trigcenter, IPlayerController::LOOK_CRITICAL, 0.5f, "Welding the progress trigger!");
+				}
+				objhold = true;
+				break;
+			}
+		}
+
+		// No resolvable target: act on the completion brush itself first (a radio button
+		// or truck puller trigger the table points straight at), then whatever
+		// interactable the bot is standing next to, then a bare +use press.
+		if (trig != nullptr)
+		{
+			bot->ForcePlayerUse(trig);
+			bot->GetControlInterface()->PressUseButton(0.5f);
+
+			// trigger_progress_use (canal valve, rope, held radio button) only fills while
+			// the use press is sustained: hold the spot so the next think presses again
+			// instead of letting the caller's roam task walk the bot off the brush after
+			// a single press.
+			if (progresseuse)
+			{
+				objhold = true;
+			}
+		}
+		else if (CBaseEntity* nearby = bot->FindNearestUseEntity(150.0f))
+		{
+			bot->ForcePlayerUse(nearby);
+		}
+		else
+		{
+			bot->GetControlInterface()->PressUseButton(0.5f);
+		}
+
+		break;
+	}
+	case NMRiHObjectiveKind::BREAK:
+	{
+		if (target != nullptr)
+		{
+			if (bot->GetRangeTo(targetorigin) > 200.0f)
+			{
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, targetorigin, "NMRiH BreakTarget", false, false),
+					"Moving closer to the breakable objective!");
+			}
+
+			if (!m_objinteractset)
+			{
+				m_objinteractset = true;
+				m_objinteracttimer.Start(6.0f);
+				m_objtargetidx = UtilHelpers::IndexOfEntity(target);
+			}
+
+			return AITask<CNMRiHBot>::PauseFor(
+				new CBotSharedBreakEntityTask<CNMRiHBot, CBaseBotPathCost>(target),
+				"Breaking the objective entity!");
+		}
+
+		break;
+	}
+	case NMRiHObjectiveKind::CARRY:
+	{
+		// Every CARRY outcome is "act at the volume and wait for the game's completion":
+		// a plain Continue() here would drop the bot into the caller's roam task, which
+		// can walk a carrier up to 10000u away from the drop point (and a follower that
+		// happened to stand in the volume off with it). Hold instead (see the tail): the
+		// self-position go-to completes on its first update and the next think
+		// re-evaluates, so the walk to the drop-off point still runs from the arrival
+		// gate above whenever the bot is not there yet.
+		objhold = true;
+
+		// Carrying: the stand position switched to the drop-off point, so hold course -
+		// but only while the item really came along. The game moves a picked-up prop
+		// with its carrier and nothing else (attached via the carry code, or held in
+		// the carrier's hands), so a prop left far behind means the pickup never took
+		// or the item got dropped: clear the belief and fetch it again instead of
+		// delivering thin air to the completion volume forever.
+		if (m_objinteractset)
+		{
+			const bool carried = target != nullptr &&
+				(entities::HBaseEntity(target).GetMoveParent() == bot->GetEntity() ||
+					bot->GetRangeTo(targetorigin) <= 192.0f);
+
+			if (carried)
+			{
+				break;
+			}
+
+			m_objinteractset = false;
+			m_objinteracttimer.Invalidate();
+			m_objlastcarrypress = -1000.0f;
+			m_objcarrypressstart = -1000.0f;
+
+			if (gpGlobals->curtime - m_objcarryfaillog >= 10.0f)
+			{
+				m_objcarryfaillog = gpGlobals->curtime;
+				Msg("[NMRiH] CARRY: the item is no longer with the carrier - fetching it again\n");
+			}
+		}
+
+		// ENGINE TOUCH PICKUP IS NOT RELIABLE FOR A FAKE CLIENT, and firing an input on
+		// the prop is not what a real survivor does either: the game's carry code runs
+		// off the player's own +use. So pick the item up exactly like a player does -
+		// snap the view onto it (an async turn would fire the press edge before the
+		// game's use trace could see the prop) and pulse +use in short presses, so
+		// every IN_USE press edge is a fresh pickup attempt. A few pulses run before
+		// the belief arms the test walk to the drop point; if the item never came
+		// along, the carry check above sends the bot back for it.
+		if (target != nullptr)
+		{
+			if (bot->GetRangeTo(targetorigin) > 110.0f)
+			{
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, targetorigin, "NMRiH CarryItem", false, false),
+					"Moving to the pickup item!");
+			}
+
+			IPlayerController* control = bot->GetControlInterface();
+
+			if (control != nullptr)
+			{
+				control->SnapAimAt(targetorigin, IPlayerController::LOOK_CRITICAL);
+
+				if (gpGlobals->curtime - m_objlastcarrypress >= 0.6f)
+				{
+					m_objlastcarrypress = gpGlobals->curtime;
+					control->PressUseButton(0.35f);
+				}
+			}
+
+			if (m_objcarrypressstart < 0.0f)
+			{
+				m_objcarrypressstart = gpGlobals->curtime;
+				Msg("[NMRiH] CARRY: pressing +use at the item\n");
+			}
+
+			if (gpGlobals->curtime - m_objcarrypressstart >= 2.5f)
+			{
+				m_objinteractset = true;
+				m_objinteracttimer.Start(6.0f);
+				m_objtargetidx = UtilHelpers::IndexOfEntity(target);
+			}
+
+			break;
+		}
+
+		// Only the leader hunts for a prop: followers would all lunge at the same
+		// nearest item and juggle it in and out of their hands.
+		if (leader)
+		{
+			if (CBaseEntity* nearby = bot->FindNearestUseEntity(120.0f))
+			{
+				bot->ForcePlayerUse(nearby);
+			}
+			else
+			{
+				// Nothing left to fetch: the delivery may have consumed the prop and
+				// spawned a plain +use trigger in its place (nmo_suzhou flare igniter),
+				// so keep pressing use while standing in the volume.
+				bot->GetControlInterface()->PressUseButton(0.5f);
+			}
+		}
+
+		break;
+	}
+	case NMRiHObjectiveKind::ESCAPE:
+	{
+		// Most nmo_* maps name their first objective something like "leavestation", which the
+		// offline table classified as ESCAPE. Only the final entry is the real extraction; earlier
+		// ones are ordinary walk-to-boundary objectives.
+		if (m_objindex + 1 >= objectivecount)
+		{
+			return RunExtraction(bot);
+		}
+
+		break;
+	}
+	case NMRiHObjectiveKind::DEFEND:
+	{
+		// Hold near the objective. Small roam keeps the bot from standing still forever.
+		return AITask<CNMRiHBot>::PauseFor(
+			new CBotSharedRoamTask<CNMRiHBot, CBaseBotPathCost>(bot, 300.0f, true, -1.0f, true),
+			"Holding the objective area!");
+	}
+	case NMRiHObjectiveKind::MOVETO:
+	default:
+		break;
+	}
+
+	// Standing on the objective. Only advance when the game reports an objective completion:
+	// the count comes from the extension's own objective_complete listener (CNMRiHMod::
+	// FireGameEvent), so the bot stops faking progress (previously it jumped to the next
+	// objective after 5 seconds on the spot regardless).
+	const int objdonecount = nmrimod != nullptr ? nmrimod->GetObjectiveDoneCount() : 0;
+
+	if (!m_objdonebrkset)
+	{
+		m_objdonebrkbaseline = objdonecount;
+		m_objdonebrkset = true;
+		m_objwaittimer.Start(NMRiH_OBJ_DONE_WAIT);
+	}
+	else if (objdonecount > m_objdonebrkbaseline)
+	{
+		// One map trigger can complete more than one objective (obj16b and obj17 share a
+		// single touch trigger), so the index advances by how many the game actually
+		// reported instead of a flat +1 that would strand the table behind the game.
+		const int delta = objdonecount - m_objdonebrkbaseline;
+
+		m_objdonebrkbaseline = objdonecount;
+		m_objdonebrkset = false;
+		m_objactiontimer.Invalidate();
+		m_objwaittimer.Invalidate();
+		m_objinteractset = false;
+		m_objinteracttimer.Invalidate();
+		m_objtargetidx = 0;
+		m_objtrigidx = 0;
+		m_objtrigrots = 0;
+		m_objtrigarrived = false;
+		m_objtrigwait.Invalidate();
+		m_objtrigroutetimer.Invalidate();
+		m_objtrigroutedist = 0.0f;
+
+		const int next = m_objindex + delta;
+		m_objindex = next < objectivecount ? next : objectivecount;
+
+		// Leave the chain once everything is done so the next think runs the extraction.
+		return AITask<CNMRiHBot>::Continue();
+	}
+
+	// No forced fallback: the index only ever moves on the game's own objective_complete
+	// event (or on the active-objective re-pin from the boundary ObjectiveBegin hook).
+	// A throttled diagnostic line stays behind so a stalled objective is visible in the
+	// SM log.
+	if (!m_objactiontimer.HasStarted())
+	{
+		m_objactiontimer.Start(30.0f);
+	}
+	else if (m_objactiontimer.IsElapsed())
+	{
+		m_objactiontimer.Start(30.0f);
+
+		if (bot->IsDebugging(BOTDEBUG_TASKS))
+		{
+			bot->DebugPrintToConsole(BOTDEBUG_TASKS, 255, 200, 0, "[NMRiH] objective %d waiting on the game's objective_complete", m_objindex + 1);
+		}
+	}
+
+	// Objective hold: a trigger_progress_weapon bar only fills under a sustained +attack,
+	// and a CARRY carrier must not leave the drop-off point, so the main task keeps
+	// thinking (re-press + re-aim every tick, or re-check the arrival gate) until the
+	// game reports the completion. A plain Continue() here would let the caller drop the
+	// bot into a roam task that walks it off the brush / drop point after a single
+	// action. The hold go-to aims at the bot's own position with a small reach distance,
+	// so it completes on its first update and the next think acts immediately.
+	if (objhold)
+	{
+		return AITask<CNMRiHBot>::PauseFor(
+			new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, bot->GetAbsOrigin(), "NMRiH Weld Hold", false, false, false, 4.0f),
+			"Holding the weld!");
+	}
+
+	return AITask<CNMRiHBot>::Continue();
+}
+
+TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunExtraction(CNMRiHBot* bot)
+{
+	CNMRiHMod* mod = CNMRiHMod::GetNMRiHMod();
+
+	if (mod == nullptr || !mod->HasExtractionPosition())
+	{
+		return AITask<CNMRiHBot>::Continue();
+	}
+
+	// The game reports its own extraction state through its own events
+	// (CNMRiHMod::FireGameEvent): 0 idle, 1 window open, 2 extracted, 3 failed.
+	const int extractstate = mod->IsExtractionComplete() ? 2 : (mod->IsExtractionExpired() ? 3 : (mod->IsExtractionAvailable() ? 1 : 0));
+
+	if (extractstate == 2)
+	{
+		if (bot->IsDebugging(BOTDEBUG_TASKS))
+		{
+			bot->DebugPrintToConsole(0, 220, 0, "[NMRiH] EXTRACT COMPLETE reported by the game");
+		}
+
+		return AITask<CNMRiHBot>::PauseFor(
+			new CBotSharedRoamTask<CNMRiHBot, CBaseBotPathCost>(bot, 400.0f, true, -1.0f, true),
+			"Extracted, waiting for the round to end!");
+	}
+
+	const Vector& center = mod->HasExtractionZone() ? mod->GetExtractionZoneCenter() : mod->GetExtractionPosition();
+	const bool inside = mod->IsInExtractionZone(bot->GetAbsOrigin());
+	const float holdtime = mod->GetExtractionTime();
+
+	// Not inside the volume yet: walk into it. The volume center is used instead of the extract
+	// point origin so the bot ends up inside the brush, not on its edge.
+	if (!inside)
+	{
+		m_extractinside = false;
+		m_extractholdtimer.Invalidate();
+
+		if (bot->GetRangeTo(center) > 96.0f)
+		{
+			return AITask<CNMRiHBot>::PauseFor(
+				new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, center, "NMRiH Extraction", false, false),
+				"Moving into the extraction zone!");
+		}
+
+		// Standing on the center but outside the brush (multi floor buildings): press nothing,
+		// just stay and let the next think re-evaluate.
+		return AITask<CNMRiHBot>::Continue();
+	}
+
+	if (!m_extractinside)
+	{
+		m_extractinside = true;
+		m_extractholdtimer.Start(holdtime);
+
+		if (bot->IsDebugging(BOTDEBUG_TASKS))
+		{
+			bot->DebugPrintToConsole(0, 180, 255, "[NMRiH] inside extraction zone, holding %.0fs", holdtime);
+		}
+	}
+
+	// Holding the volume. Real survivors stand still; the bot only shuffles when shoved out.
+	if (!m_extractholdtimer.IsElapsed())
+	{
+		if (bot->GetRangeTo(center) > 128.0f)
+		{
+			return AITask<CNMRiHBot>::PauseFor(
+				new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, center, "NMRiH Extraction", false, false),
+				"Back into the extraction zone!");
+		}
+
+		return AITask<CNMRiHBot>::Continue();
+	}
+
+	return AITask<CNMRiHBot>::Continue();
+}
+
+TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
+{
+	CNMRiHMod* mod = CNMRiHMod::GetNMRiHMod();
+
+	if (mod == nullptr)
+	{
+		return Continue();
+	}
+
+	// Dead bots wait here for a body. The respawn itself is owned by the mod-level
+	// watchdog in CNMRiHMod::Update(), which runs from the game-frame tick, outside
+	// of any task code. It must NOT be triggered from here: ForceSpawnNow() calls the
+	// engine's CNMRiH_Player::Spawn vtable slot (24) - the very slot our per-entity
+	// Spawn hook sits on - so the hook fires synchronously, CBaseBot::Spawn() runs
+	// Reset(), and the whole task manager is destroyed underneath the Update() that
+	// is still on the stack. The unwind then walks freed task memory (0xfeeefeee)
+	// and the server dies on an access violation in ProcessTaskStart.
+	if (!bot->IsAlive())
+	{
+		return Continue();
+	}
+
+	// DIAG: sample the clip BEFORE EnsureArmed tops it back up. A clip below
+	// full means the bot actually fired its weapon since the last tick
+	// (EnsureArmed would otherwise hide every shot by resetting to 30).
+	{
+		const CBotWeapon* wFir = bot->GetInventoryInterface()->GetActiveBotWeapon();
+		CBaseEntity* wFirEnt = wFir ? wFir->GetEntity() : nullptr;
+
+		if (wFirEnt != nullptr)
+		{
+			int clip = -1;
+			entprops->GetEntProp(wFirEnt, Prop_Data, "m_iClip1", clip);
+
+			static float s_firNext = 0.0f;
+
+			if (clip >= 0 && clip < 30 && gpGlobals->curtime >= s_firNext)
+			{
+				s_firNext = gpGlobals->curtime + 1.0f;
+				smutils->LogMessage(myself, "[NMRiH FIR] %s clip=%d (weapon fired)",
+					bot->GetDebugIdentifier(), clip);
+			}
+		}
+	}
+
+	// Ensure a live bot holds a firearm so it can kill zombies regardless of
+	// whether the body came from ForceSpawnNow() or the engine's round spawn.
+	bot->EnsureArmed();
+
+	// Instantiate + register the combat interface early (interfaces self-register
+	// in their base constructor) so ICombat::Update() runs from the first tick:
+	// it owns CombatAim + gated firing once a zombie becomes a primary known
+	// threat. Cheap null-check after the first call.
+	bot->GetCombatInterface();
+
+	if (!mod->IsRoundActive())
+	{
+		bot->GetMovementInterface()->ClearStuckStatus("ROUND NOT ACTIVE!");
+	}
+
+	// Objective-chain bookkeeping runs BEFORE the combat path below. That path
+	// returns as soon as a zombie is within engage range, which on a horde map is
+	// essentially every tick - so keeping the re-pin down there starved it and the
+	// table index stayed on the previous objective even after the game announced the
+	// next one via ObjectiveBegin (observed by the AcceptInput vtable hook). All of
+	// this only moves m_objindex when the active name maps to a different slot (and
+	// the two resets are one-shot transitions), so running it ahead of combat is safe.
+	if (mod->GetGameMode() == CNMRiHMod::NMRiHGamemodes::GAMEMODE_OBJECTIVE)
+	{
+		CNMRiHObjectiveTable* table = mod->GetObjectiveTable();
+
+		if (table != nullptr && table->IsLoaded())
+		{
+			const int count = static_cast<int>(table->Size());
+
+			// A new round restarts the chain at objective 1: drop the index (and every
+			// per-objective gate) left over from the previous round.
+			const bool roundactive = mod->IsRoundActive();
+
+			if (roundactive && !m_lastroundactive)
+			{
+				m_objindex = 0;
+				m_objtargetidx = 0;
+				m_objdonebrkbaseline = 0;
+				m_objdonebrkset = false;
+				m_objactiontimer.Invalidate();
+				m_objwaittimer.Invalidate();
+				m_objinteractset = false;
+				m_objinteracttimer.Invalidate();
+				m_objtrigidx = 0;
+				m_objtrigrots = 0;
+				m_objtrigarrived = false;
+				m_objtrigwait.Invalidate();
+				m_objtrigroutetimer.Invalidate();
+				m_objtrigroutedist = 0.0f;
+			}
+
+			m_lastroundactive = roundactive;
+
+			if (m_lastobjectivecount != count)
+			{
+				m_objindex = 0;
+				m_lastobjectivecount = count;
+				m_objactiontimer.Invalidate();
+				m_objinteractset = false;
+				m_objinteracttimer.Invalidate();
+				m_objtrigidx = 0;
+				m_objtrigrots = 0;
+				m_objtrigarrived = false;
+				m_objtrigwait.Invalidate();
+				m_objtrigroutetimer.Invalidate();
+				m_objtrigroutedist = 0.0f;
+			}
+
+			// The game activates objective boundaries in its own order (nmo_suzhou runs
+			// objective03 before objective02) and announces each one by sending the
+			// ObjectiveBegin input to the boundary entity, which the extension observes
+			// through its own AcceptInput vtable hook (GetActiveBoundaryName). Follow it:
+			// the ObjectiveComplete input only counts on the boundary the game is actually
+			// waiting for, and guessing from the offline table order left the chain stuck
+			// until the 30s timeout.
+			const char* active = roundactive ? mod->GetActiveBoundaryName() : nullptr;
+
+			if (active != nullptr && active[0] != '\0')
+			{
+				for (int i = 0; i < count; ++i)
+				{
+					const NMRiHObjectiveEntry* e = table->Get(static_cast<size_t>(i));
+
+					if (e == nullptr || e->boundary.empty() || strcasecmp(e->boundary.c_str(), active) != 0)
+					{
+						continue;
+					}
+
+					if (i != m_objindex)
+					{
+						if (bot->IsDebugging(BOTDEBUG_TASKS))
+						{
+							bot->DebugPrintToConsole(0, 180, 255,
+								"[NMRiH] active objective \"%s\" -> table index %i (was %i)",
+								active, i + 1, m_objindex + 1);
+						}
+
+						m_objindex = i;
+						m_objtargetidx = 0;
+						m_objtrigidx = 0;
+						m_objtrigrots = 0;
+						m_objtrigarrived = false;
+						m_objtrigwait.Invalidate();
+						m_objtrigroutetimer.Invalidate();
+						m_objtrigroutedist = 0.0f;
+						// Re-base on the game's current completion count: the index just
+						// jumped to whatever the game is actually waiting for, so old
+						// completions must not be counted as this objective's delta.
+						m_objdonebrkbaseline = mod->GetObjectiveDoneCount();
+						m_objdonebrkset = false;
+						m_objactiontimer.Invalidate();
+						m_objwaittimer.Invalidate();
+						m_objinteractset = false;
+						m_objinteracttimer.Invalidate();
+					}
+
+					break;
+				}
+			}
+		}
+	}
+
+	// Held by a zombie: the engine will never send the alternating stick input a real
+	// player produces, so the bot fights the grab itself.
+	bot->BreakOutOfZombieGrab();
+
+	// Always engage visible zombies first.
+	const CKnownEntity* known = bot->GetSensorInterface()->GetPrimaryKnownThreat();
+
+	// NMRiH's normal recognition pipeline never marks zombies as "aware"
+	// (known-list entries never accumulate recognition time), so
+	// GetPrimaryKnownThreat() would stay null and ICombat would never engage.
+	// The direct-scan fallback below bridges this by installing a primary
+	// threat override, which GetPrimaryKnownThreat() returns immediately and
+	// UpdateKnownEntities() keeps visibility-current via IsAbleToSee(). If the
+	// overridden zombie stops being a viable target (not visible and not seen
+	// in the last 30s, e.g. it slipped away while alive), drop the override so
+	// the fallback re-acquires the closest living zombie instead of the bot
+	// marching off on objectives while a stale override blocks re-targeting.
+	// (A dead override is already skipped by GetPrimaryKnownThreat's IsValid
+	// check, so this only guards the alive-but-lost case. SetPrimaryThreatOverride
+	// is public; GetPrimaryThreatOverride is protected, hence not used here.)
+	if (known != nullptr && !known->IsVisibleNow() &&
+		known->GetTimeSinceLastVisible() > 30.0f)
+	{
+		bot->GetSensorInterface()->SetPrimaryThreatOverride(nullptr);
+		known = nullptr;
+	}
+
+	// DIAG (firing-gate probe): rate-limited dump of the exact state that
+	// ICombat::FireWeaponAtEnemy gates on, to see why the bot holds fire:
+	// known=primary threat resolved, vis=its IsVisibleNow, aimmatch=controller
+	// aim target is the threat, aimon=aim converged, atk=ShouldAttack answer
+	// (-1 = no threat), clip=active weapon clip. This runs while the main task
+	// is active (fallback / combat entry); while the bot is paused inside the
+	// combat behavior task it stays silent, which itself signals combat was
+	// entered and the gate is owned by ICombat::Update from there on.
+	{
+		static float s_gateNext = 0.0f;
+
+		if (gpGlobals->curtime >= s_gateNext)
+		{
+			s_gateNext = gpGlobals->curtime + 1.0f;
+
+			CBaseEntity* kEnt = known != nullptr ? known->GetEntity() : nullptr;
+			IPlayerController* input = bot->GetControlInterface();
+			CBaseEntity* aimTgt = input->GetAimAtTarget();
+			const CBotWeapon* w = bot->GetInventoryInterface()->GetActiveBotWeapon();
+			CBaseEntity* wEnt = w != nullptr ? w->GetEntity() : nullptr;
+			int clip = -1;
+
+			if (wEnt != nullptr)
+			{
+				entprops->GetEntProp(wEnt, Prop_Data, "m_iClip1", clip);
+			}
+
+			int atk = -1;
+
+			if (known != nullptr)
+			{
+				atk = static_cast<int>(bot->GetBehaviorInterface()->ShouldAttack(bot, known));
+			}
+
+			smutils->LogMessage(myself,
+				"[NMRiH GATE] %s known=%d vis=%d aimmatch=%d aimon=%d atk=%d aimtgt=%s weapon=%s clip=%d",
+				bot->GetDebugIdentifier(),
+				known != nullptr ? 1 : 0,
+				(known != nullptr && known->IsVisibleNow()) ? 1 : 0,
+				(kEnt != nullptr && aimTgt == kEnt) ? 1 : 0,
+				input->IsAimOnTarget() ? 1 : 0,
+				atk,
+				aimTgt != nullptr ? gamehelpers->GetEntityClassname(aimTgt) : "none",
+				wEnt != nullptr ? gamehelpers->GetEntityClassname(wEnt) : "none",
+				clip);
+		}
+	}
+
+	if (known)
+	{
+		// Distance gate (see NMRiH_COMBAT_ENGAGE_RANGE): a threat seen across the
+		// map must not swallow this update - the objective chain below only runs
+		// when no combat branch returns first. The bot still fights everything
+		// inside the bubble; beyond it the zombie has to close the distance first.
+		const float knownDist = (bot->GetAbsOrigin() - known->GetLastKnownPosition()).Length();
+
+		// Objective-hold priority (ShouldHoldWeldSpot): standing at a tool objective's
+		// progress brush, or at a CARRY objective's pickup prop, outranks engaging a
+		// zombie - the sustained weld / the pickup is what advances the chain, and on a
+		// hotspot like the obj11 alley or the obj06 gas can any visible threat would
+		// otherwise preempt the objective block forever.
+		if (knownDist <= NMRiH_COMBAT_ENGAGE_RANGE && !ShouldHoldWeldSpot(bot))
+		{
+			if (known->IsVisibleNow())
+			{
+				// Firing is owned by ICombat::Update (aim-gated, timer-paced attack
+				// button edges - the same path every other mod uses). The old raw
+				// PressAttackButton(0.1f) here held the button down, so the
+				// semi-auto pistol fired exactly one shot per engagement and could
+				// fire a stray round before aim converged.
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedDefaultCombatBehaviorTask<CNMRiHBot, CBaseBotPathCost>(),
+					"Attacking NMRiH zombie!");
+			}
+
+			if (known->GetTimeSinceLastVisible() <= 30.0f)
+			{
+				CBaseEntity* targetEnt = known->GetEntity();
+				if (targetEnt)
+				{
+					// Keep the bot aimed at the known threat so it enters FOV and
+					// becomes a visible target for CBotSharedDefaultCombatBehaviorTask.
+					// Move towards the last known position at the same time.
+					bot->GetControlInterface()->AimAt(targetEnt,
+						IPlayerController::LookPriority::LOOK_COMBAT, 0.5f,
+						"NMRiH hunting zombie");
+					bot->GetMovementInterface()->MoveTowards(known->GetLastKnownPosition());
+				}
+				return AITask<CNMRiHBot>::Continue();
+			}
+		}
+	}
+
+	// Direct zombie fallback: if the sensor has no known threat, scan the
+	// NPC classnames directly for an alive zombie. s_npcentities is refreshed
+	// on a timer and may be empty right after a round starts, so query the
+	// entity list directly instead of relying on the cached vector.
+	// Objective-hold priority (ShouldHoldWeldSpot) also skips this scan: registering
+	// and chasing a fresh zombie would return Continue() before the objective block
+	// ever runs the weld / the carry pickup.
+	if (!known && !ShouldHoldWeldSpot(bot))
+	{
+		CBaseEntity* targetEnt = nullptr;
+		edict_t* targetEdict = nullptr;
+
+		const char* zombieClassnames[] = {
+			"npc_nmrih_shamblerzombie",
+			"npc_nmrih_runnerzombie",
+			"npc_nmrih_kidzombie",
+			"npc_nmrih_turnedzombie",
+			"npc_nmrih_basezombie",
+		};
+
+		// Pick the CLOSEST alive zombie within the engage bubble, not the first
+		// one found: anything farther must not be registered as a known threat,
+		// because a fresh known entry makes the branch above hunt (and skip the
+		// objective chain) on the very next update.
+		float bestDist = NMRiH_COMBAT_ENGAGE_RANGE;
+
+		for (const char* classname : zombieClassnames)
+		{
+			int entity = INVALID_EHANDLE_INDEX;
+			while ((entity = UtilHelpers::FindEntityByClassname(entity, classname)) != INVALID_EHANDLE_INDEX)
+			{
+				edict_t* edict = nullptr;
+				CBaseEntity* be = nullptr;
+				if (!UtilHelpers::IndexToAThings(entity, &be, &edict))
+					continue;
+				if (be && !modhelpers->IsDead(be) && edict->GetCollideable() != nullptr)
+				{
+					float dist = (bot->GetAbsOrigin() - edict->GetCollideable()->GetCollisionOrigin()).Length();
+
+					if (dist < bestDist)
+					{
+						bestDist = dist;
+						targetEnt = be;
+						targetEdict = edict;
+					}
+				}
+			}
+		}
+
+		if (targetEnt)
+		{
+			// Register the zombie in the sensor's known list so that
+			// GetPrimaryKnownThreat() finds it on subsequent ticks and the
+			// normal combat path takes over.
+			bot->GetSensorInterface()->AddKnownEntity(targetEnt);
+
+			// Real line-of-sight check (sensor trace): never shoot through walls.
+			const bool los = bot->GetSensorInterface()->IsAbleToSee(targetEnt, false);
+
+			// Bridge the broken recognition pipeline: with confirmed line of
+			// sight, make this zombie the primary threat override so
+			// GetPrimaryKnownThreat() returns it (and ICombat::Update engages
+			// and fires) even though the known-list entry never reaches the
+			// 0.35s recognition time. Only override with LOS, so the bot keeps
+			// closing in (MoveTowards below) while the zombie is behind cover
+			// instead of standing frozen on a non-visible override.
+			if (los)
+			{
+				bot->GetSensorInterface()->SetPrimaryThreatOverride(targetEnt);
+				// Visible again: restart the blind-chase window (see m_fbchasetime).
+				m_fbchasetime = gpGlobals->curtime;
+
+				smutils->LogMessage(myself, "[NMRiH ENGAGE] %s threat-override %s dist=%.0f",
+					bot->GetDebugIdentifier(), gamehelpers->GetEntityClassname(targetEnt), bestDist);
+			}
+
+			static float s_dbgNext = 0.0f;
+			if (gpGlobals->curtime >= s_dbgNext)
+			{
+				s_dbgNext = gpGlobals->curtime + 10.0f;
+				const CBotWeapon* w = bot->GetInventoryInterface()->GetActiveBotWeapon();
+				CBaseEntity* wEnt = w ? w->GetEntity() : nullptr;
+				int clip = -1;
+
+				if (wEnt != nullptr)
+				{
+					entprops->GetEntProp(wEnt, Prop_Data, "m_iClip1", clip);
+				}
+
+				smutils->LogMessage(myself, "[NMRiH ATK] %s dist=%.0f los=%d target=%s weapon=%s clip=%d ammo=%d",
+					bot->GetDebugIdentifier(), bestDist, los ? 1 : 0,
+					gamehelpers->GetEntityClassname(targetEnt),
+					wEnt != nullptr ? gamehelpers->GetEntityClassname(wEnt) : "none",
+					clip, w ? w->GetAmmoLeft(bot) : -1);
+
+				// DIAG: why does GetPrimaryKnownThreat() return null while a
+				// zombie is this close? Dump the known-list state for the target.
+				// sent=00000000 means CKnownEntity::GetEntity() is broken for this
+				// NMRiH npc (then IsIgnored(nullptr)=true filters every entry out
+				// and the bot can never leave the fallback path).
+				const bool isKnown = bot->GetSensorInterface()->IsKnown(targetEnt);
+				const CKnownEntity* kEntry = isKnown ? bot->GetSensorInterface()->GetKnown(targetEnt) : nullptr;
+
+				if (kEntry != nullptr)
+				{
+					CBaseEntity* sent = kEntry->GetEntity();
+
+					smutils->LogMessage(myself, "[NMRiH KNW] %s isknown=1 valid=%d obsolete=%d tsi=%.1f tsbk=%.2f alive=%d sent=%p target=%p",
+						bot->GetDebugIdentifier(), kEntry->IsValid() ? 1 : 0, kEntry->IsObsolete() ? 1 : 0,
+						kEntry->GetTimeSinceLastInfo(), kEntry->GetTimeSinceBecomeKnown(),
+						UtilHelpers::IsEntityAlive(targetEnt) ? 1 : 0,
+						static_cast<void*>(sent), static_cast<void*>(targetEnt));
+				}
+				else
+				{
+					smutils->LogMessage(myself, "[NMRiH KNW] %s isknown=0 right after AddKnownEntity (GetEntity() broken?)",
+						bot->GetDebugIdentifier());
+				}
+			}
+
+			// Blind-chase cap: without line of sight the MoveTowards below walks
+			// the bot at the last known position with NO pathfinding, which ends
+			// against world geometry (nmo_suzhou spawns turned zombies stuck in
+			// walls all over the maintenance tunnel). Such a target used to
+			// hijack this update forever - the objective chain at the bottom of
+			// OnTaskUpdate never ran again and the bots marched in place for
+			// minutes. A few sightless seconds of closing in are useful; after
+			// that the fallback yields so the chain keeps moving. The zombie
+			// re-enters the engage bubble later and gets engaged for real.
+			const int fbent = gamehelpers->EntityToBCompatRef(targetEnt);
+
+			if (m_fbchaseidx != fbent)
+			{
+				m_fbchaseidx = fbent;
+				m_fbchasetime = gpGlobals->curtime;
+			}
+
+			if (los || gpGlobals->curtime - m_fbchasetime <= 4.0f)
+			{
+				bot->GetControlInterface()->AimAt(targetEnt,
+					IPlayerController::LookPriority::LOOK_COMBAT, 0.5f,
+					"NMRiH direct zombie attack");
+				bot->GetMovementInterface()->MoveTowards(targetEdict->GetCollideable()->GetCollisionOrigin());
+
+				// No raw attack-button press here: the fallback only exists to
+				// register/aim at zombies before the sensor recognizes them. Once
+				// recognized, GetPrimaryKnownThreat() returns the zombie and
+				// ICombat::Update takes over aiming and gated firing. Holding the
+				// attack button from this loop made the semi-auto pistol fire a
+				// single shot and then never re-fire (button stuck down = no
+				// press edge for the next shot).
+				return AITask<CNMRiHBot>::Continue();
+			}
+
+			// Sightless too long: fall through to the wounded check and the
+			// objective chain below instead of hugging the wall forever.
+		}
+	}
+
+	// Wounded survivor: fall back towards the extraction instead of pushing deeper into
+	// the map. NMRiH kills a lone survivor quickly once the horde surrounds it.
+	const int maxhealth = bot->GetMaxHealth();
+
+	if (maxhealth > 0 && bot->GetHealth() <= static_cast<int>(maxhealth * 0.30f) &&
+		mod->IsExtractionAvailable() && mod->HasExtractionPosition() &&
+		bot->GetRangeTo(mod->GetExtractionPosition()) > 300.0f)
+	{
+		return AITask<CNMRiHBot>::PauseFor(
+			new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, mod->GetExtractionPosition(), "NMRiH Retreat", false, false),
+			"Falling back, low on health!");
+	}
+
+	// Objective maps: the offline generated table drives the objective chain.
+	if (mod->GetGameMode() == CNMRiHMod::NMRiHGamemodes::GAMEMODE_OBJECTIVE)
+	{
+		CNMRiHObjectiveTable* table = mod->GetObjectiveTable();
+
+		if (table != nullptr && table->IsLoaded())
+		{
+			int count = static_cast<int>(table->Size());
+
+			// The game opened extraction: head for the zone no matter where the table
+			// index currently sits (the last active boundary never moves past itself).
+			if (mod->IsExtractionAvailable())
+			{
+				return RunExtraction(bot);
+			}
+
+			if (m_objindex >= count)
+			{
+				// Objective chain finished: the only thing left is the real extraction.
+				return RunExtraction(bot);
+			}
+
+			const NMRiHObjectiveEntry* entry = table->Get(static_cast<size_t>(m_objindex));
+
+			if (entry != nullptr)
+			{
+				// The snapshot behind sm_navbot_nmrih_objstatus is refreshed inside
+				// RunTableObjective once the arrival test has resolved (leader role,
+				// trigger brush, stand point), so the command shows exactly what the
+				// task acted on this think.
+
+				TaskResult<CNMRiHBot> result = RunTableObjective(bot, table, entry);
+
+				if (result.IsRequestingChange())
+				{
+					return result;
+				}
+			}
+
+			return AITask<CNMRiHBot>::PauseFor(
+				new CBotSharedRoamTask<CNMRiHBot, CBaseBotPathCost>(bot, 10000.0f, true, -1.0f, true),
+				"Roaming NMRiH map between objectives!");
+		}
+
+		// No table for this map: legacy distance based behaviour.
+		if (mod->IsExtractionAvailable() && mod->HasExtractionPosition())
+		{
+			const Vector& pos = mod->GetExtractionPosition();
+
+			if (bot->GetRangeTo(pos) > 250.0f)
+			{
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, pos, "NMRiH Extraction", false, false),
+					"Moving to extraction zone!");
+			}
+		}
+		else if (mod->HasObjectivePosition())
+		{
+			const Vector& pos = mod->GetObjectivePosition();
+
+			if (bot->GetRangeTo(pos) > 450.0f)
+			{
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, pos, "NMRiH Objective", false, false),
+					"Moving to current objective!");
+			}
+		}
+	}
+	else if (mod->GetGameMode() == CNMRiHMod::NMRiHGamemodes::GAMEMODE_SURVIVAL)
+	{
+		// Survival maps: hold the safe zone / rally anchor when one exists.
+		if (mod->HasRallyPosition())
+		{
+			const Vector& pos = mod->GetRallyPosition();
+
+			if (bot->GetRangeTo(pos) > 350.0f)
+			{
+				return AITask<CNMRiHBot>::PauseFor(
+					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, pos, "NMRiH Rally", false, false),
+					"Regrouping at survival safe zone!");
+			}
+		}
+	}
+
+	return AITask<CNMRiHBot>::PauseFor(
+		new CBotSharedRoamTask<CNMRiHBot, CBaseBotPathCost>(bot, 10000.0f, true, -1.0f, true),
+		"Roaming NMRiH map!");
+}
+
+const CKnownEntity* CNMRiHBotMainTask::SelectTargetThreat(CBaseBot* me, const CKnownEntity* threat1, const CKnownEntity* threat2)
+{
+	// A zombie already on top of the survivor is the only threat that matters: at this
+	// range it is either grabbing or about to grab, and shooting something further away
+	// leaves the bot held in place.
+	constexpr float TOO_CLOSE = 96.0f;
+
+	const bool t1close = threat1 != nullptr && threat1->GetEntity() != nullptr && me->GetRangeTo(threat1->GetEntity()) < TOO_CLOSE;
+	const bool t2close = threat2 != nullptr && threat2->GetEntity() != nullptr && me->GetRangeTo(threat2->GetEntity()) < TOO_CLOSE;
+
+	if (t1close != t2close)
+	{
+		return t1close ? threat1 : threat2;
+	}
+
+	return botsharedutils::threat::DefaultThreatSelection(me, threat1, threat2);
+}
+
+Vector CNMRiHBotMainTask::GetTargetAimPos(CBaseBot* me, CBaseEntity* entity, DesiredAimSpot desiredAim)
+{
+	return m_aimhelper.SelectAimPosition(static_cast<CNMRiHBot*>(me), entity, desiredAim);
+}
+
+Vector CNMRiHBotMainTask::GetAimPosition(CBaseBot* me, const Vector& pos, botweapons::AttackType attacktype)
+{
+	return m_aimhelper.SelectAimPosition(static_cast<CNMRiHBot*>(me), pos, attacktype);
+}
+
+QueryAnswerType CNMRiHBotMainTask::ShouldPickup(CBaseBot* me, CBaseEntity* item)
+{
+	if (item == nullptr)
+	{
+		return ANSWER_NO;
+	}
+
+	const char* classname = gamehelpers->GetEntityClassname(item);
+
+	if (classname == nullptr)
+	{
+		return ANSWER_NO;
+	}
+
+	// NMRiH weapons start with fa_ / me_ / exp_ / tool_. Consumables are item_* but the
+	// real classnames are plural / descriptive, so match the whole item_ family.
+	if (std::strncmp(classname, "fa_", 3) == 0 ||
+		std::strncmp(classname, "me_", 3) == 0 ||
+		std::strncmp(classname, "exp_", 4) == 0 ||
+		std::strncmp(classname, "tool_", 5) == 0 ||
+		std::strncmp(classname, "item_", 5) == 0)
+	{
+		const WeaponInfo* info = extmanager->GetMod()->GetWeaponInfoManager()->GetClassnameInfo(classname);
+
+		// Unknown classnames (consumables are usually not in weapons.cfg) are still worth grabbing.
+		if (info == nullptr)
+		{
+			return ANSWER_YES;
+		}
+
+		if (info->GetPriority() > 0)
+		{
+			return ANSWER_YES;
+		}
+	}
+
+	return ANSWER_NO;
+}
+
+// --- Objective chain debug -------------------------------------------------------
+// Prints the chain exactly as the extension sees it: how many objectives the game has
+// reported complete (its own objective_complete listener), the total from the offline
+// table, the objective the game currently has active (ObjectiveBegin observed on the
+// boundary), and every bot's table index. Read-only diagnostic: it can not advance the
+// chain (completions only ever come from the game's own objective_complete event).
+CON_COMMAND(sm_navbot_nmrih_objstatus, "Prints the NMRiH objective chain status (done/total, active objective, per-bot index).")
+{
+	CNMRiHMod* mod = CNMRiHMod::GetNMRiHMod();
+
+	if (mod == nullptr)
+	{
+		Msg("[NMRiH] mod interface is NULL! \n");
+		return;
+	}
+
+	CNMRiHObjectiveTable* table = mod->GetObjectiveTable();
+	const int total = table != nullptr ? static_cast<int>(table->Size()) : 0;
+
+	// Chain state tracked directly from the game: objective_complete counter, last
+	// completed objective name, boundary that received ObjectiveBegin (AcceptInput
+	// vtable hook) and the extraction events. No plugin convar bridges are read.
+	const int done = mod->GetObjectiveDoneCount();
+	const char* lastname = mod->GetLastCompletedObjectiveName();
+	const char* active = mod->GetActiveBoundaryName();
+	const int exstate = mod->IsExtractionComplete() ? 2 : (mod->IsExtractionExpired() ? 3 : (mod->IsExtractionAvailable() ? 1 : 0));
+
+	Msg("[NMRiH] OBJ CHAIN: done=%d/%d source=direct active=\"%s\" last=\"%s\" extraction=%d extract_state=%d \n",
+		done, total,
+		(active != nullptr && active[0] != '\0') ? active : "<none>",
+		(lastname != nullptr && lastname[0] != '\0') ? lastname : "<none>",
+		mod->IsExtractionAvailable() ? 1 : 0,
+		exstate);
+
+	// Resolve the game's active objective to its table slot (the same match the re-pin
+	// logic performs every think) so the current head of the chain is visible.
+	int activeidx = -1;
+
+	if (active != nullptr && active[0] != '\0' && table != nullptr)
+	{
+		for (int i = 0; i < total; ++i)
+		{
+			const NMRiHObjectiveEntry* e = table->Get(static_cast<size_t>(i));
+
+			if (e != nullptr && !e->boundary.empty() && strcasecmp(e->boundary.c_str(), active) == 0)
+			{
+				activeidx = i;
+				break;
+			}
+		}
+	}
+
+	if (activeidx >= 0)
+	{
+		const NMRiHObjectiveEntry* e = table->Get(static_cast<size_t>(activeidx));
+		int volcount = 0;
+
+		if (e != nullptr && !e->trigmodel.empty())
+		{
+			volcount = 1;
+
+			for (const char c : e->trigmodel)
+			{
+				if (c == ',')
+				{
+					volcount++;
+				}
+			}
+		}
+
+		Msg("[NMRiH] chain head: table[%d/%d] key=\"%s\" kind=%s tool=\"%s\" trig=\"%s\" volumes=%d \n",
+			activeidx + 1, total,
+			e != nullptr ? e->key.c_str() : "?",
+			e != nullptr ? CNMRiHObjectiveTable::KindToString(e->kind) : "?",
+			e != nullptr ? e->tool.c_str() : "",
+			e != nullptr ? e->trigmodel.c_str() : "",
+			volcount);
+
+		// Live resolution of the entry's volumes and boundary, mirroring what
+		// RunTableObjective does every think: a stall immediately shows whether the
+		// trigger brush actually exists and where it sits in the world.
+		if (e != nullptr)
+		{
+			char tv[8][64];
+			int tcount = 0;
+
+			{
+				const char* p = e->trigmodel.c_str();
+
+				while (*p != '\0' && tcount < 8)
+				{
+					while (*p == ' ' || *p == ',')
+					{
+						++p;
+					}
+
+					if (*p == '\0')
+					{
+						break;
+					}
+
+					size_t n = 0;
+
+					while (p[n] != '\0' && p[n] != ',' && n < 63)
+					{
+						++n;
+					}
+
+					size_t m = n;
+
+					while (m > 0 && (p[m - 1] == ' ' || p[m - 1] == '\t'))
+					{
+						--m;
+					}
+
+					if (m > 0)
+					{
+						std::memcpy(tv[tcount], p, m);
+						tv[tcount][m] = '\0';
+						++tcount;
+					}
+
+					p += n;
+				}
+			}
+
+			for (int i = 0; i < tcount; ++i)
+			{
+				CBaseEntity* vol = CNMRiHBotMainTask::FindEntityByModel(tv[i]);
+
+				if (vol != nullptr)
+				{
+					const Vector c = UtilHelpers::getWorldSpaceCenter(vol);
+					Vector mins, maxs;
+					UtilHelpers::getEntityBounds(vol, mins, maxs);
+					const Vector sz = maxs - mins;
+					const char* cls = gamehelpers->GetEntityClassname(vol);
+
+					Msg("[NMRiH] chain volume %d/%d model=\"%s\" cls=\"%s\" center=<%.0f, %.0f, %.0f> size=<%.0f, %.0f, %.0f> \n",
+						i + 1, tcount, tv[i], cls != nullptr ? cls : "?",
+						c.x, c.y, c.z, sz.x, sz.y, sz.z);
+				}
+				else
+				{
+					Msg("[NMRiH] chain volume %d/%d model=\"%s\" MISSING \n", i + 1, tcount, tv[i]);
+				}
+			}
+
+			CBaseEntity* bnd = CNMRiHBotMainTask::FindEntityByTarget(e->boundary.c_str());
+
+			if (bnd == nullptr)
+			{
+				bnd = mod->ResolveObjectiveBoundary(activeidx);
+			}
+
+			if (bnd != nullptr)
+			{
+				const Vector c = UtilHelpers::getWorldSpaceCenter(bnd);
+				const char* cls = gamehelpers->GetEntityClassname(bnd);
+
+				Msg("[NMRiH] chain boundary cls=\"%s\" center=<%.0f, %.0f, %.0f> \n",
+					cls != nullptr ? cls : "?", c.x, c.y, c.z);
+			}
+			else
+			{
+				Msg("[NMRiH] chain boundary NOT FOUND (target=\"%s\") \n", e->boundary.c_str());
+			}
+		}
+	}
+	else
+	{
+		Msg("[NMRiH] chain head: active objective \"%s\" matches no table entry \n",
+			(active != nullptr && active[0] != '\0') ? active : "<none>");
+	}
+
+	int shown = 0;
+
+	auto func = [&](CBaseBot* bot) {
+		const int slot = bot->GetIndex();
+
+		if (slot < 0 || slot >= NMRiH_CHAIN_DEBUG_SLOTS)
+		{
+			return;
+		}
+
+		const NMRiHChainBotDebug& dbg = s_chaindebug[slot];
+
+		if (dbg.time <= 0.0f)
+		{
+			Msg("[NMRiH]   %s: no chain snapshot yet \n", bot->GetDebugIdentifier());
+			shown++;
+			return;
+		}
+
+		char idxstr[24];
+
+		if (total <= 0)
+		{
+			ke::SafeSprintf(idxstr, sizeof(idxstr), "n/a");
+		}
+		else if (dbg.index >= total)
+		{
+			ke::SafeSprintf(idxstr, sizeof(idxstr), "DONE");
+		}
+		else
+		{
+			ke::SafeSprintf(idxstr, sizeof(idxstr), "%d/%d", dbg.index + 1, total);
+		}
+
+		const char* key = "?";
+		const char* kind = "?";
+		int volcount = 0;
+
+		if (table != nullptr && dbg.index >= 0 && dbg.index < total)
+		{
+			const NMRiHObjectiveEntry* e = table->Get(static_cast<size_t>(dbg.index));
+
+			if (e != nullptr)
+			{
+				key = e->key.c_str();
+				kind = CNMRiHObjectiveTable::KindToString(e->kind);
+
+				if (!e->trigmodel.empty())
+				{
+					volcount = 1;
+
+					for (const char c : e->trigmodel)
+					{
+						if (c == ',')
+						{
+							volcount++;
+						}
+					}
+				}
+			}
+		}
+
+		Msg("[NMRiH]   %s idx=%s entry=\"%s\" kind=%s trig=%d/%d rot=%d arrived=%d L=%d in=%d pw=%d wl=%d tf=%d bf=%d tgt=%d rng=%.0f/%.0f stand=<%.0f, %.0f, %.0f> vol=<%.0f, %.0f, %.0f> age=%.1fs task=\"%s\" \n",
+			bot->GetDebugIdentifier(), idxstr, key, kind,
+			volcount > 0 ? dbg.trigidx + 1 : 0, volcount,
+			dbg.trigrots,
+			dbg.arrived ? 1 : 0,
+			dbg.leader ? 1 : 0,
+			dbg.inside ? 1 : 0,
+			dbg.progressweld ? 1 : 0,
+			dbg.weldlos ? 1 : 0,
+			dbg.trigfound ? 1 : 0,
+			dbg.boundaryfound ? 1 : 0,
+			dbg.targetfound ? 1 : 0,
+			bot->GetRangeTo(dbg.standpos), dbg.standradius,
+			dbg.standpos.x, dbg.standpos.y, dbg.standpos.z,
+			dbg.trigcenter.x, dbg.trigcenter.y, dbg.trigcenter.z,
+			gpGlobals->curtime - dbg.time,
+			(bot->GetBehaviorInterface() != nullptr) ? bot->GetBehaviorInterface()->GetTaskDebugString() : "NONE");
+		shown++;
+	};
+
+	extmanager->ForEachBot(func);
+
+	Msg("[NMRiH] chain snapshot: %d bot(s) \n", shown);
+}
+
+

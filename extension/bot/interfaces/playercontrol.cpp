@@ -22,7 +22,7 @@ IPlayerController::IPlayerController(CBaseBot* bot) : IBotInterface(bot), IPlaye
 	ReleaseAllButtons();
 	ResetInputData();
 	m_looktimer.Invalidate();
-	m_lookentity.Term();
+	m_lookEntityIndex = -1;
 	m_looktarget.Init();
 	m_lastangles.Init();
 	m_priority = LOOK_IDLE;
@@ -80,7 +80,7 @@ void IPlayerController::Reset()
 	ReleaseAllButtons();
 	ResetInputData();
 	m_looktimer.Invalidate();
-	m_lookentity.Term();
+	m_lookEntityIndex = -1;
 	m_looktarget.Init();
 	m_lastangles.Init();
 	m_priority = LOOK_IDLE;
@@ -154,6 +154,19 @@ void IPlayerController::ForceUpdateAimOnTarget(const float tolerance)
 	}
 }
 
+CBaseEntity* IPlayerController::ResolveLookEntity() const
+{
+	if (m_lookEntityIndex <= 0)
+	{
+		return nullptr;
+	}
+
+	// Resolve by entity reference instead of CHandle: NMRiH's entity handle serials do not
+	// match SDK2013 CBaseHandle::Get(), which returns null for live NPCs (same root cause as
+	// CKnownEntity::GetEntitySafe in knownentity.cpp).
+	return gamehelpers->ReferenceToEntity(m_lookEntityIndex);
+}
+
 // This function handles the bot aiming/looking process
 void IPlayerController::RunLook()
 {
@@ -216,9 +229,9 @@ void IPlayerController::RunLook()
 		return;
 	}
 
-	if (m_lookentity.IsValid())
+	if (ResolveLookEntity() != nullptr)
 	{
-		CBaseEntity* pEntity = m_lookentity.Get();
+		CBaseEntity* pEntity = ResolveLookEntity();
 
 		if (pEntity)
 		{
@@ -279,7 +292,7 @@ void IPlayerController::RunLook()
 
 		float width = isSteady ? 2.0f : 6.0f;
 		int red = m_isOnTarget ? 255 : 0;
-		int green = m_lookentity.IsValid() ? 255 : 0;
+		int green = ResolveLookEntity() != nullptr ? 255 : 0;
 
 		NDebugOverlay::HorzArrow(eyepos, m_looktarget, width, red, green, 255, 255, true, DRAW_TIME);
 	}
@@ -344,7 +357,7 @@ void IPlayerController::AimAt(const Vector& pos, const LookPriority priority, co
 
 	m_priority = priority;
 	m_looktarget = pos;
-	m_lookentity = nullptr;
+	m_lookEntityIndex = -1;
 	m_didLookAtTarget = false;
 }
 
@@ -390,20 +403,20 @@ void IPlayerController::AimAt(CBaseEntity* entity, const LookPriority priority, 
 	m_looktimer.Start(duration);
 
 	// If given the same target entity again, just update the priority.
-	if (m_lookentity.Get() == entity)
+	if (ResolveLookEntity() == entity)
 	{
 		m_priority = priority;
 		return;
 	}
 
 	// Experimental
-	if (m_lookentity.Get() != entity)
+	if (ResolveLookEntity() != entity)
 	{
 		m_isOnTarget = false;
 	}
 
 	m_priority = priority;
-	m_lookentity = entity;
+	m_lookEntityIndex = gamehelpers->EntityToBCompatRef(entity);
 	m_didLookAtTarget = false;
 }
 

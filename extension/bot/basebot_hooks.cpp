@@ -82,13 +82,27 @@ bool CBaseBot::InitHooks(SourceMod::IGameConfig* gd_navbot, SourceMod::IGameConf
 		CBaseBot::s_offsetOnTakeDamageAlive = offset;
 	}
 
-	if (!gd_navbot->GetOffset("Event_Killed", &offset)) { smutils->LogError(myself, "Failed to setup hook CBasePlayer::Event_Killed"); return false; }
-	CBaseBot::s_offsetEventKilled = offset;
+	if (!gd_navbot->GetOffset("Event_Killed", &offset))
+	{
+		smutils->LogMessage(myself, "Optional gamedata offset CBasePlayer::Event_Killed not found; death hook disabled.");
+		CBaseBot::s_offsetEventKilled = -1;
+	}
+	else
+	{
+		CBaseBot::s_offsetEventKilled = offset;
+	}
 
 	if (CBaseBot::s_hookBCC)
 	{
-		if (!gd_navbot->GetOffset("Event_KilledOther", &offset)) { smutils->LogError(myself, "Failed to setup hook CBasePlayer::Event_KilledOther"); return false; }
-		CBaseBot::s_offsetEventKilledOther = offset;
+		if (!gd_navbot->GetOffset("Event_KilledOther", &offset))
+		{
+			smutils->LogMessage(myself, "Optional gamedata offset CBasePlayer::Event_KilledOther not found; kill-other hook disabled.");
+			CBaseBot::s_offsetEventKilledOther = -1;
+		}
+		else
+		{
+			CBaseBot::s_offsetEventKilledOther = offset;
+		}
 	}
 
 	if (!gd_navbot->GetOffset("PhysicsSimulate", &offset)) { smutils->LogError(myself, "Failed to setup hook CBasePlayer::PhysicsSimulate"); return false; }
@@ -134,13 +148,29 @@ bool CBaseBot::InitHooks(SourceMod::IGameConfig* gd_navbot, SourceMod::IGameConf
 		SH_MANUALHOOK_RECONFIGURE(CBaseBot_OnTakeDamage_Alive, offset, 0, 0);
 	}
 
-	if (!gd_navbot->GetOffset("Event_Killed", &offset)) { smutils->LogError(myself, "Failed to setup hook CBasePlayer::Event_Killed"); return false; }
-	SH_MANUALHOOK_RECONFIGURE(CBaseBot_Event_Killed, offset, 0, 0);
+	if (!gd_navbot->GetOffset("Event_Killed", &offset))
+	{
+		smutils->LogMessage(myself, "Optional gamedata offset CBasePlayer::Event_Killed not found; death hook disabled.");
+		CBaseBot::s_offsetEventKilled = -1;
+	}
+	else
+	{
+		CBaseBot::s_offsetEventKilled = offset;
+		SH_MANUALHOOK_RECONFIGURE(CBaseBot_Event_Killed, offset, 0, 0);
+	}
 
 	if (CBaseBot::s_hookBCC)
 	{
-		if (!gd_navbot->GetOffset("Event_KilledOther", &offset)) { smutils->LogError(myself, "Failed to setup hook CBasePlayer::Event_KilledOther"); return false; }
-		SH_MANUALHOOK_RECONFIGURE(CBaseBot_Event_KilledOther, offset, 0, 0);
+		if (!gd_navbot->GetOffset("Event_KilledOther", &offset))
+		{
+			smutils->LogMessage(myself, "Optional gamedata offset CBasePlayer::Event_KilledOther not found; kill-other hook disabled.");
+			CBaseBot::s_offsetEventKilledOther = -1;
+		}
+		else
+		{
+			CBaseBot::s_offsetEventKilledOther = offset;
+			SH_MANUALHOOK_RECONFIGURE(CBaseBot_Event_KilledOther, offset, 0, 0);
+		}
 	}
 
 	if (!gd_navbot->GetOffset("PhysicsSimulate", &offset)) { smutils->LogError(myself, "Failed to setup hook CBasePlayer::PhysicsSimulate"); return false; }
@@ -194,9 +224,12 @@ void CBaseBot::AddHooks()
 	m_hookOnTakeDamageAlive.Configure(CBaseBot::s_offsetOnTakeDamageAlive);
 	m_hookOnTakeDamageAlive.AddContext(this, &CBaseBot::Hook_OnTakeDamage_Alive_Pre, nullptr);
 	m_hookOnTakeDamageAlive.Add(ifaceptr);
-	m_hookEventKilled.Configure(CBaseBot::s_offsetEventKilled);
-	m_hookEventKilled.AddContext(this, &CBaseBot::Hook_OnEventKilled_Pre, nullptr);
-	m_hookEventKilled.Add(ifaceptr);
+	if (CBaseBot::s_offsetEventKilled >= 0)
+	{
+		m_hookEventKilled.Configure(CBaseBot::s_offsetEventKilled);
+		m_hookEventKilled.AddContext(this, &CBaseBot::Hook_OnEventKilled_Pre, nullptr);
+		m_hookEventKilled.Add(ifaceptr);
+	}
 	m_hookPhysicsSimulate.Configure(CBaseBot::s_offsetPhysicsSimulate);
 	m_hookPhysicsSimulate.AddContext(this, &CBaseBot::Hook_PhysicsSimulate_Pre, nullptr);
 	m_hookPhysicsSimulate.Add(ifaceptr);
@@ -204,7 +237,7 @@ void CBaseBot::AddHooks()
 	m_hookWeaponEquip.AddContext(this, nullptr, &CBaseBot::Hook_WeaponEquip_Post);
 	m_hookWeaponEquip.Add(ifaceptr);
 
-	if (CBaseBot::s_hookBCC)
+	if (CBaseBot::s_hookBCC && CBaseBot::s_offsetEventKilledOther >= 0)
 	{
 		m_hookEventKilledOther.Configure(CBaseBot::s_offsetEventKilledOther);
 		m_hookEventKilledOther.AddContext(this, &CBaseBot::Hook_OnEventKilledOther_Pre, nullptr);
@@ -233,11 +266,14 @@ void CBaseBot::AddHooks()
 	m_shhooks.push_back(SH_ADD_MANUALHOOK(CBaseBot_Spawn, ifaceptr, SH_MEMBER(this, &CBaseBot::Hook_Spawn_Post), true));
 	m_shhooks.push_back(SH_ADD_MANUALHOOK(CBaseBot_Touch, ifaceptr, SH_MEMBER(this, &CBaseBot::Hook_Touch), false));
 	m_shhooks.push_back(SH_ADD_MANUALHOOK(CBaseBot_OnTakeDamage_Alive, ifaceptr, SH_MEMBER(this, &CBaseBot::Hook_OnTakeDamage_Alive), false));
-	m_shhooks.push_back(SH_ADD_MANUALHOOK(CBaseBot_Event_Killed, ifaceptr, SH_MEMBER(this, &CBaseBot::Hook_Event_Killed), false));
+	if (CBaseBot::s_offsetEventKilled >= 0)
+	{
+		m_shhooks.push_back(SH_ADD_MANUALHOOK(CBaseBot_Event_Killed, ifaceptr, SH_MEMBER(this, &CBaseBot::Hook_Event_Killed), false));
+	}
 	m_shhooks.push_back(SH_ADD_MANUALHOOK(CBaseBot_PhysicsSimulate, ifaceptr, SH_MEMBER(this, &CBaseBot::Hook_PhysicsSimulate), false));
 	m_shhooks.push_back(SH_ADD_MANUALHOOK(CBaseBot_Weapon_Equip, ifaceptr, SH_MEMBER(this, &CBaseBot::Hook_Weapon_Equip_Post), true));
 
-	if (CBaseBot::s_hookBCC)
+	if (CBaseBot::s_hookBCC && CBaseBot::s_offsetEventKilledOther >= 0)
 	{
 		m_shhooks.push_back(SH_ADD_MANUALHOOK(CBaseBot_Event_KilledOther, ifaceptr, SH_MEMBER(this, &CBaseBot::Hook_Event_KilledOther), false));
 	}

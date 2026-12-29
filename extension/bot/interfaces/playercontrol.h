@@ -101,7 +101,7 @@ public:
 	// How long the bot aim has been steady
 	const float GetSteadyTime() const { return m_steadyTimer.HasStarted() ? m_steadyTimer.GetElapsedTime() : 0.0f; }
 	// Returns the current aim target entity. NULL if not currently aiming at an entity.
-	CBaseEntity* GetAimAtTarget() const { return m_lookentity.Get(); }
+	CBaseEntity* GetAimAtTarget() const { return ResolveLookEntity(); }
 	// Returns the current aim priority.
 	LookPriority GetAimAtPriority() const { return m_priority; }
 	/**
@@ -172,11 +172,15 @@ public:
 private:
 
 	void RunLook();
+	// Resolves the look target entity through its entity reference. NMRiH's handle serials do
+	// not match SDK2013 CBaseHandle::Get(), so CHandle<CBaseEntity>::Get() returns null for live
+	// NPCs and the aim controller never tracked its target.
+	CBaseEntity* ResolveLookEntity() const;
 
 	LookPriority m_priority; // Current look priority
 	CountdownTimer m_looktimer; // Timer for the current look at task
 	Vector m_looktarget; // Look at target (Position Vector)
-	CHandle<CBaseEntity> m_lookentity; // Look at target (Entity, overrides vector if present)
+	int m_lookEntityIndex; // Look at target entity (Entity, overrides vector if present)
 	QAngle m_lastangles; // Last bot view angles
 	float m_pitchDiff;
 	float m_yawDiff;

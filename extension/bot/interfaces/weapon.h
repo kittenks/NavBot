@@ -29,7 +29,7 @@ public:
 	inline int GetWeaponEconIndex() const { return m_econindex; }
 	edict_t* GetEdict() const;
 	// Weapon's CBaseEntity pointer
-	CBaseEntity* GetEntity() const { return m_handle.Get(); }
+	CBaseEntity* GetEntity() const;
 	// Weapon's entity index
 	int GetIndex() const { return m_entindex; }
 	// Returns true if this weapon matches the given classname
@@ -122,6 +122,7 @@ protected:
 
 private:
 	CHandle<CBaseEntity> m_handle;
+	CBaseEntity* m_rawEnt;
 	entities::HBaseCombatWeapon m_bcw;
 	int m_econindex;
 	int m_entindex;

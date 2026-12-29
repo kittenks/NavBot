@@ -1285,6 +1285,24 @@ void ICombat::CombatData::Update(const CBaseBot* bot, const CKnownEntity* threat
 		}
 
 		this->can_fire = (this->is_head_clear || this->is_center_clear || this->is_origin_clear);
+
+		{
+			static float s_lofNext = 0.0f;
+
+			if (gpGlobals->curtime >= s_lofNext)
+			{
+				s_lofNext = gpGlobals->curtime + 2.0f;
+				const Vector& origin = UtilHelpers::getEntityOrigin(entity);
+				smutils->LogMessage(myself,
+					"[NMRiH LOF] %s eye=(%.0f %.0f %.0f) center=(%.0f %.0f %.0f) origin=(%.0f %.0f %.0f) clear=%d%d%d can_fire=%d range=%.0f in_range=%d",
+					bot->GetDebugIdentifier(),
+					eyePos.x, eyePos.y, eyePos.z,
+					this->enemy_center.x, this->enemy_center.y, this->enemy_center.z,
+					origin.x, origin.y, origin.z,
+					this->is_head_clear ? 1 : 0, this->is_center_clear ? 1 : 0, this->is_origin_clear ? 1 : 0,
+					this->can_fire ? 1 : 0, this->range_to_pos, this->in_range ? 1 : 0);
+			}
+		}
 	}
 	else
 	{

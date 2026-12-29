@@ -73,6 +73,14 @@ public:
 
 	void Init(bool reset = false);
 
+	// Resolves a CHandle<CBaseEntity> safely on mods where CBaseEntity::GetRefEHandle()
+	// returns a serial number incompatible with SDK2013's CBaseHandle::Get() (NMRiH).
+	static CBaseEntity* HandleToEntitySafe(const CHandle<CBaseEntity>& handle);
+
+	// Reads an EHANDLE netprop/dataprop by its runtime offset and resolves only
+	// the entry index (skipping serial validation, which is broken on NMRiH).
+	CBaseEntity* GetHandlePropEntitySafe(CBaseEntity* entity, const char* prop, int element = 0);
+
 	// The functions below are a little bit slow for constant calls.
 	// If there is a variable that you need to read frequently (IE: on a think/game frame hook), you have to cache the offset
 	// Note: SM does have it's own cache however the profiler (VS) reported some high self CPU time on Sourcemod's functions related to the offset search.

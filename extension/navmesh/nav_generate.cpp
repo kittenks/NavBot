@@ -3802,7 +3802,20 @@ void CNavMesh::AddWalkableSeeds( void )
 	auto t1 = std::chrono::high_resolution_clock::now();
 
 	auto functor = [this](int index, edict_t* edict, CBaseEntity* entity) {
+		if (entity == nullptr)
+		{
+			return true;
+		}
+
+		if ((index % 100) == 0)
+		{
+			META_CONPRINTF("[NAVDBG] ent iter index=%d edict=%p entity=%p\n", index, (void *)edict, (void *)entity);
+		}
 		const char* classname = gamehelpers->GetEntityClassname(entity);
+		if ((index % 100) == 0)
+		{
+			META_CONPRINTF("[NAVDBG] ent iter classname=%s\n", classname ? classname : "(null)");
+		}
 
 		if (classname != nullptr && classname[0] != '\0')
 		{
@@ -3842,12 +3855,14 @@ void CNavMesh::AddWalkableSeeds( void )
 		return true;
 	};
 
-	UtilHelpers::ForEveryEntity(functor);
+	UtilHelpers::ForEveryEdict(functor);
+	META_CONPRINT("[NAVDBG] ForEveryEdict done\n");
 
-#ifndef NO_SOURCEPAWN_API
+#ifdef NAVBOT_SMAPI_NAV_SEEDING
 	// Ask plugins for seeds
 	extmanager->SMAPI_OnNavMeshSeeding();
-#endif // !NO_SOURCEPAWN_API
+	META_CONPRINT("[NAVDBG] SMAPI_OnNavMeshSeeding done\n");
+#endif // NAVBOT_SMAPI_NAV_SEEDING
 
 	auto t2 = std::chrono::high_resolution_clock::now();
 	const std::chrono::duration<double, std::milli> millis = (t2 - t1);
@@ -3896,8 +3911,10 @@ void CNavMesh::BeginGeneration( bool incremental )
 	m_generationMode = (incremental) ? GENERATE_INCREMENTAL : GENERATE_FULL;
 	lastMsgTime = 0.0f;
 
+	META_CONPRINT("[NAVDBG] before DestroyNavigationMesh\n");
 	// clear any previous mesh
 	DestroyNavigationMesh( incremental );
+	META_CONPRINT("[NAVDBG] after DestroyNavigationMesh\n");
 
 	SetNavPlace( UNDEFINED_PLACE );
 
@@ -3905,12 +3922,14 @@ void CNavMesh::BeginGeneration( bool incremental )
 	if ( !incremental ) ///< @incremental update doesn't build ladders to avoid overlapping existing ones
 	{
 		BuildLadders();
+		META_CONPRINT("[NAVDBG] after BuildLadders\n");
 	}
 
 	// start sampling from a spawn point
 	if ( !incremental )
 	{
 		AddWalkableSeeds();
+		META_CONPRINT("[NAVDBG] after AddWalkableSeeds\n");
 	}
 
 	// the system will see this NULL and select the next walkable seed

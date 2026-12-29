@@ -1,0 +1,243 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_lakeside"
+
+	"radio1_objective_use"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"radio1_objective_use"
+		"candidates"	"radio1_help_button"
+		"goal"	"-44.7 -716.5 112.1"
+		"radius"	"320"
+	}
+
+	"test_radio"
+	{
+		"order"	"101"
+		"kind"	"USE"
+		"boundary"	"test_radio"
+		"candidates"	"radio1_help_button"
+		"goal"	"5.5 -645.4 64.9"
+		"radius"	"320"
+	}
+
+	"find_way_into_cabin_key"
+	{
+		"order"	"102"
+		"kind"	"CARRY"
+		"boundary"	"find_way_into_cabin_key"
+		"candidates"	"gar_door_side"
+		"goal"	"442.9 -2.0 64.3"
+		"radius"	"320"
+	}
+
+	"find_key_basement"
+	{
+		"order"	"103"
+		"kind"	"CARRY"
+		"boundary"	"find_key_basement"
+		"candidates"	"door_celler"
+		"goal"	"-270.2 179.7 64.3"
+		"radius"	"320"
+	}
+
+	"fuel_gener"
+	{
+		"order"	"104"
+		"kind"	"CARRY"
+		"boundary"	"fuel_gener"
+		"goal"	"-1760.0 -1856.0 16.0"
+		"radius"	"320"
+	}
+
+	"reset_trips"
+	{
+		"order"	"105"
+		"kind"	"USE"
+		"boundary"	"reset_trips"
+		"candidates"	"reset_trips_button"
+		"goal"	"-322.0 70.0 -127.4"
+		"radius"	"320"
+	}
+
+	"power_restore_part2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"power_restore_part2"
+		"candidates"	"gen_button1"
+		"goal"	"-2853.0 -1305.4 -223.7"
+		"radius"	"320"
+	}
+
+	"restore_power_part1"
+	{
+		"order"	"1"
+		"kind"	"USE"
+		"boundary"	"restore_power_part1"
+		"candidates"	"lift_top_blocker"
+		"goal"	"-2855.2 -977.7 128.3"
+		"radius"	"320"
+	}
+
+	"fast_way_through"
+	{
+		"order"	"108"
+		"kind"	"USE"
+		"boundary"	"fast_way_through"
+		"candidates"	"outside_door_gen"
+		"goal"	"392.0 340.0 73.0"
+		"radius"	"320"
+	}
+
+	"weld_computer_room"
+	{
+		"order"	"109"
+		"kind"	"BREAK"
+		"boundary"	"weld_computer_room"
+		"candidates"	"computer_room_padlock_blocker"
+		"goal"	"256.0 304.0 73.0"
+		"radius"	"320"
+	}
+
+	"fast_way_key_ob"
+	{
+		"order"	"110"
+		"kind"	"CARRY"
+		"boundary"	"fast_way_key_ob"
+		"candidates"	"side_door_2"
+		"goal"	"-737.3 631.2 73.0"
+		"radius"	"320"
+	}
+
+	"find_way_into_cabin_back"
+	{
+		"order"	"111"
+		"kind"	"CARRY"
+		"boundary"	"find_way_into_cabin_back"
+		"candidates"	"fence_door"
+		"goal"	"88.0 1552.0 289.9"
+		"radius"	"320"
+	}
+
+	"blow_open_celler"
+	{
+		"order"	"112"
+		"kind"	"BREAK"
+		"boundary"	"blow_open_celler"
+		"candidates"	"celler_door"
+		"goal"	"-672.5 67.9 83.0"
+		"radius"	"320"
+	}
+
+	"find_laptop"
+	{
+		"order"	"113"
+		"kind"	"CARRY"
+		"boundary"	"find_laptop"
+		"candidates"	"laptop_button"
+		"goal"	"328.0 144.0 64.9"
+		"radius"	"320"
+	}
+
+	"reset_trips2"
+	{
+		"order"	"2"
+		"kind"	"USE"
+		"boundary"	"reset_trips2"
+		"candidates"	"reset_trips_button"
+		"goal"	"-330.3 68.9 -127.3"
+		"radius"	"320"
+	}
+
+	"find_out_code"
+	{
+		"order"	"115"
+		"kind"	"CARRY"
+		"boundary"	"find_out_code"
+		"candidates"	"computer_room_planks"
+		"goal"	"242.8 -28.0 73.0"
+		"radius"	"320"
+	}
+
+	"turn_sat_dish"
+	{
+		"order"	"116"
+		"kind"	"USE"
+		"boundary"	"turn_sat_dish"
+		"candidates"	"turn_dish_mover"
+		"goal"	"720.1 -599.0 208.0"
+		"radius"	"320"
+	}
+
+	"use_crank_on_gate"
+	{
+		"order"	"117"
+		"kind"	"USE"
+		"boundary"	"use_crank_on_gate"
+		"candidates"	"obj_gate_door"
+		"goal"	"-3567.4 1042.1 416.9"
+		"radius"	"320"
+	}
+
+	"power_up"
+	{
+		"order"	"118"
+		"kind"	"USE"
+		"boundary"	"power_up"
+		"candidates"	"power_restore_button"
+		"goal"	"-2579.3 -1358.0 128.2"
+		"radius"	"320"
+	}
+
+	"weld_open_main_house"
+	{
+		"order"	"119"
+		"kind"	"USE"
+		"boundary"	"weld_open_main_house"
+		"candidates"	"main_doors_welder_temp"
+		"goal"	"-528.0 -126.0 57.0"
+		"radius"	"320"
+	}
+
+	"find_way_through_tunnel"
+	{
+		"order"	"120"
+		"kind"	"CARRY"
+		"boundary"	"find_way_through_tunnel"
+		"goal"	"-3584.0 1760.0 288.0"
+		"radius"	"320"
+	}
+
+	"find_way_into_cabin_back_way"
+	{
+		"order"	"121"
+		"kind"	"CARRY"
+		"boundary"	"find_way_into_cabin_back_way"
+		"candidates"	"side_door_1"
+		"goal"	"568.8 890.7 100.7"
+		"radius"	"320"
+	}
+
+	"find_way_into_cabin_short"
+	{
+		"order"	"122"
+		"kind"	"CARRY"
+		"boundary"	"find_way_into_cabin_short"
+		"candidates"	"fence_door"
+		"goal"	"84.0 1552.0 289.9"
+		"radius"	"320"
+	}
+
+	"objective1_spawn"
+	{
+		"order"	"1"
+		"kind"	"BREAK"
+		"boundary"	"objective1_spawn"
+		"goal"	"2558.6 -280.8 32.3"
+		"radius"	"320"
+	}
+
+}

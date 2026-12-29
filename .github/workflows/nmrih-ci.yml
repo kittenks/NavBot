@@ -1,0 +1,99 @@
+name: NMRiH Support CI
+
+on:
+  push:
+    branches: [ 'nmrih-support', 'nmrih-*' ]
+  pull_request:
+    branches: [ 'nmrih-support' ]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validate NMRiH sources and gamedata
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Extension
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Run NMRiH validation
+        run: python3 tools/ci_check_nmrih.py
+
+  build_nmrih:
+    name: Build NMRiH Extension (SDK 2013, Windows x86)
+    needs: validate
+    runs-on: windows-latest
+    env:
+      DEPS_ROOT: ${{ github.workspace }}/dependencies
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Setup AMBuild
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          pip install git+https://github.com/alliedmodders/ambuild
+
+      - name: Fetch Metamod:Source
+        uses: actions/checkout@v7
+        with:
+          repository: alliedmodders/metamod-source
+          ref: 1.12-dev
+          path: mmsource
+          submodules: recursive
+
+      - name: Fetch SourceMod
+        uses: actions/checkout@v7
+        with:
+          repository: alliedmodders/sourcemod
+          ref: 1.12-dev
+          path: sourcemod
+          submodules: recursive
+
+      - name: Fetch Source SDK 2013
+        shell: bash
+        run: |
+          mkdir -p "$DEPS_ROOT"
+          cd "$DEPS_ROOT"
+          git clone --mirror https://github.com/alliedmodders/hl2sdk hl2sdk-proxy-repo
+          git clone hl2sdk-proxy-repo -b sdk2013 hl2sdk-sdk2013
+          ls -lah
+
+      - name: Checkout Extension
+        uses: actions/checkout@v7
+        with:
+          path: navbot
+          submodules: recursive
+
+      - name: Configure AMBuild (SDK 2013 x86)
+        shell: bash
+        working-directory: navbot
+        run: |
+          mkdir build
+          cd build
+          python3 ../configure.py \
+            --sdks=sdk2013 \
+            --hl2sdk-root="$DEPS_ROOT" \
+            --sm-path="${{ github.workspace }}/sourcemod" \
+            --mms-path="${{ github.workspace }}/mmsource" \
+            --enable-optimize \
+            --targets=x86
+
+      - name: Build Extension
+        shell: bash
+        working-directory: navbot/build
+        run: ambuild
+
+      - name: Upload NMRiH Extension Package
+        uses: actions/upload-artifact@v7
+        with:
+          name: navbot-nmrih-sdk2013-windows-x86
+          path: navbot/build/package/*

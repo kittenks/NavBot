@@ -1,0 +1,213 @@
+"Objectives"
+{
+	"schema"	"1"
+	"map"	"nmo_brooklyn"
+
+	"push_the_cart_and_meet_mickey"
+	{
+		"order"	"100"
+		"kind"	"CARRY"
+		"boundary"	"push_the_cart_and_meet_mickey"
+		"goal"	"-410.0 2665.0 7.0"
+		"radius"	"320"
+	}
+
+	"unlock_gate"
+	{
+		"order"	"101"
+		"kind"	"USE"
+		"boundary"	"unlock_gate"
+		"goal"	"-2935.0 -229.0 102.0"
+		"radius"	"320"
+	}
+
+	"escape_the_cell"
+	{
+		"order"	"102"
+		"kind"	"ESCAPE"
+		"boundary"	"escape_the_cell"
+		"candidates"	"cd"
+		"goal"	"-3436.0 -147.0 94.0"
+		"radius"	"320"
+	}
+
+	"loot_water"
+	{
+		"order"	"103"
+		"kind"	"MOVETO"
+		"boundary"	"loot_water"
+		"goal"	"-71.0 3427.0 -1.0"
+		"radius"	"320"
+	}
+
+	"make_an_exit"
+	{
+		"order"	"104"
+		"kind"	"ESCAPE"
+		"boundary"	"make_an_exit"
+		"candidates"	"wgls"
+		"goal"	"-1316.0 -233.0 78.0"
+		"radius"	"320"
+	}
+
+	"disengage_security"
+	{
+		"order"	"105"
+		"kind"	"CARRY"
+		"boundary"	"disengage_security"
+		"goal"	"-3158.0 -48.0 96.0"
+		"radius"	"320"
+	}
+
+	"power_pipes"
+	{
+		"order"	"106"
+		"kind"	"USE"
+		"boundary"	"power_pipes"
+		"candidates"	"ele_buttonfl1a"
+		"goal"	"-2249.0 -886.0 41.0"
+		"radius"	"320"
+	}
+
+	"open_the_door"
+	{
+		"order"	"107"
+		"kind"	"USE"
+		"boundary"	"open_the_door"
+		"candidates"	"sbt2"
+		"goal"	"-1154.0 -228.0 -71.0"
+		"radius"	"320"
+	}
+
+	"destroy_the_lock"
+	{
+		"order"	"108"
+		"kind"	"BREAK"
+		"boundary"	"destroy_the_lock"
+		"candidates"	"lb"
+		"goal"	"-295.0 -344.0 27.0"
+		"radius"	"320"
+	}
+
+	"help_mickey"
+	{
+		"order"	"109"
+		"kind"	"CARRY"
+		"boundary"	"help_mickey"
+		"goal"	"-300.0 929.0 37.0"
+		"radius"	"320"
+	}
+
+	"push_the_cart"
+	{
+		"order"	"110"
+		"kind"	"USE"
+		"boundary"	"push_the_cart"
+		"candidates"	"carttrain"
+		"goal"	"887.0 951.0 0.0"
+		"radius"	"320"
+	}
+
+	"loot_food"
+	{
+		"order"	"111"
+		"kind"	"USE"
+		"boundary"	"loot_food"
+		"goal"	"1248.0 1872.0 8.0"
+		"radius"	"320"
+	}
+
+	"overide_gate"
+	{
+		"order"	"112"
+		"kind"	"USE"
+		"boundary"	"overide_gate"
+		"candidates"	"finbuttonb"
+		"goal"	"383.0 2829.0 7.0"
+		"radius"	"320"
+	}
+
+	"loot_fuel"
+	{
+		"order"	"113"
+		"kind"	"CARRY"
+		"boundary"	"loot_fuel"
+		"goal"	"938.0 2727.0 10.0"
+		"radius"	"320"
+	}
+
+	"push_the_cart_further"
+	{
+		"order"	"114"
+		"kind"	"MOVETO"
+		"boundary"	"push_the_cart_further"
+		"goal"	"962.0 2840.0 0.0"
+		"radius"	"320"
+	}
+
+	"open_the_quarantine_gate"
+	{
+		"order"	"115"
+		"kind"	"USE"
+		"boundary"	"open_the_quarantine_gate"
+		"candidates"	"extin"
+		"goal"	"-2330.0 2835.0 -182.0"
+		"radius"	"320"
+	}
+
+	"continue_pushing_cart"
+	{
+		"order"	"116"
+		"kind"	"USE"
+		"boundary"	"continue_pushing_cart"
+		"goal"	"1225.0 1779.0 9.0"
+		"radius"	"320"
+	}
+
+	"pulll_off_the_gate"
+	{
+		"order"	"117"
+		"kind"	"USE"
+		"boundary"	"pulll_off_the_gate"
+		"goal"	"490.0 1143.0 49.0"
+		"radius"	"320"
+	}
+
+	"Put_out_the_fire"
+	{
+		"order"	"118"
+		"kind"	"BURN"
+		"boundary"	"Put_out_the_fire"
+		"goal"	"264.0 3340.0 7.0"
+		"radius"	"320"
+	}
+
+	"load_the_van"
+	{
+		"order"	"119"
+		"kind"	"MOVETO"
+		"boundary"	"load_the_van"
+		"goal"	"-568.5 2158.0 -1.0"
+		"radius"	"320"
+	}
+
+	"break_out_through_the_window"
+	{
+		"order"	"120"
+		"kind"	"BREAK"
+		"boundary"	"break_out_through_the_window"
+		"goal"	"-188.7 626.3 267.9"
+		"radius"	"320"
+	}
+
+	"push_the_car_out_of_mickeys_path"
+	{
+		"order"	"121"
+		"kind"	"CARRY"
+		"boundary"	"push_the_car_out_of_mickeys_path"
+		"candidates"	"cmtt"
+		"goal"	"-92.5 2144.5 -0.8"
+		"radius"	"320"
+	}
+
+}
