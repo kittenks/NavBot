@@ -127,15 +127,28 @@ jobs:
         run: |
           mkdir build
           cd build
-          python3 ../configure.py \
-          --sdks=${{ matrix.build_sdks }} \
-          --hl2sdk-root="${{ steps.path_helper.outputs.dependencies }}" \
-          --sm-path="${{ steps.path_helper.outputs.basedir }}/sourcemod" \
-          --mms-path="${{ steps.path_helper.outputs.basedir }}/mmsource" \
-          --enable-optimize \
-          --targets "${{ matrix.ambuild_target }}" \
-          --symbol-files ${{ matrix.os_ambuild_params }}
-          ambuild
+          (
+            python3 ../configure.py \
+            --sdks=${{ matrix.build_sdks }} \
+            --hl2sdk-root="${{ steps.path_helper.outputs.dependencies }}" \
+            --sm-path="${{ steps.path_helper.outputs.basedir }}/sourcemod" \
+            --mms-path="${{ steps.path_helper.outputs.basedir }}/mmsource" \
+            --enable-optimize \
+            --targets "${{ matrix.ambuild_target }}" \
+            --symbol-files ${{ matrix.os_ambuild_params }} && \
+            ambuild
+          ) 2>&1 | tee build-matrix.log
+
+      - name: Annotate Build Errors
+        if: failure()
+        working-directory: navbot/build
+        shell: bash
+        run: |
+          if [ -f build-matrix.log ]; then
+            grep -E 'error:|fatal error:|error C[0-9]+|undefined reference' build-matrix.log | head -30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
 
       - name: Get commit SHA
         uses: benjlevesque/short-sha@v5.0
