@@ -97,3 +97,74 @@ jobs:
         with:
           name: navbot-nmrih-sdk2013-windows-x86
           path: navbot/build/package/*
+
+  build_nmrih_linux:
+    name: Build NMRiH Extension (SDK 2013, Linux x86/x86_64)
+    needs: validate
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/alliedmodders/build-containers/debian13-clang22:latest
+    env:
+      DEPS_ROOT: ${{ github.workspace }}/dependencies
+    steps:
+      - name: Resolve paths
+        id: path_helper
+        shell: bash
+        run: |
+          echo "dependencies=$GITHUB_WORKSPACE/dependencies" >> $GITHUB_OUTPUT
+          echo "basedir=$GITHUB_WORKSPACE" >> $GITHUB_OUTPUT
+
+      - name: Fetch Metamod:Source
+        uses: actions/checkout@v7
+        with:
+          repository: alliedmodders/metamod-source
+          ref: 1.12-dev
+          path: mmsource
+          submodules: recursive
+
+      - name: Fetch SourceMod
+        uses: actions/checkout@v7
+        with:
+          repository: alliedmodders/sourcemod
+          ref: 1.12-dev
+          path: sourcemod
+          submodules: recursive
+
+      - name: Fetch Source SDK 2013
+        shell: bash
+        run: |
+          mkdir -p "$DEPS_ROOT"
+          cd "$DEPS_ROOT"
+          git clone --mirror https://github.com/alliedmodders/hl2sdk hl2sdk-proxy-repo
+          git clone hl2sdk-proxy-repo -b sdk2013 hl2sdk-sdk2013
+
+      - name: Checkout Extension
+        uses: actions/checkout@v7
+        with:
+          path: navbot
+          submodules: recursive
+
+      - name: Configure AMBuild (SDK 2013 x86/x86_64)
+        shell: bash
+        working-directory: navbot
+        run: |
+          mkdir build
+          cd build
+          python3 ../configure.py \
+            --sdks=sdk2013 \
+            --hl2sdk-root="$DEPS_ROOT" \
+            --sm-path="${{ steps.path_helper.outputs.basedir }}/sourcemod" \
+            --mms-path="${{ steps.path_helper.outputs.basedir }}/mmsource" \
+            --enable-optimize \
+            --targets=x86,x86_64
+
+      - name: Build Extension
+        shell: bash
+        working-directory: navbot/build
+        run: ambuild
+
+      - name: Upload NMRiH Linux Package
+        uses: actions/upload-artifact@v7
+        with:
+          name: navbot-nmrih-sdk2013-linux
+          path: navbot/build/package/*
