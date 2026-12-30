@@ -28,6 +28,11 @@ public:
 		m_objlastcarrypress(-1000.0f),
 		m_objcarrypressstart(-1000.0f),
 		m_objcarryfaillog(-1000.0f),
+		m_objcarrytruesince(-1.0f),
+		m_objcarrylostsince(-1.0f),
+		m_carrytrackprop(0.0f, 0.0f, 0.0f),
+		m_carrytrackbot(0.0f, 0.0f, 0.0f),
+		m_carrytrackstamp(-1000.0f),
 		m_lastroundactive(false),
 		m_extractinside(false),
 		m_fbchaseidx(0),
@@ -84,14 +89,27 @@ private:
 	// at) an objective: several completion volumes sit behind a door the map only
 	// opens through +use.
 	float m_objlastenrouteuse;
-	// Genuine carry verification (CARRY objectives): when the last +use pickup pulse
-	// fired, when the current pulse session started, and the last "item left the
-	// carrier" report. The game only moves a picked-up prop with its carrier, so the
-	// delivery walk doubles as the pickup test: a prop left far behind clears the
-	// belief and the bot fetches it again with fresh pulses.
+	// Genuine carry verification (CARRY objectives): when the last +use re-press fired,
+	// when the current press session started, the last "item left the carrier" report, and
+	// the instant the prop last became continuously in-hand. NMRiH drops a carried prop the
+	// moment +use lapses, so the pickup press is held (not pulsed) and the belief only arms
+	// once the prop has stayed in hand for a second - a single-think lift is physics noise
+	// (a zombie or the bot's own hull nudging the prop), not a carry. The game only moves a
+	// picked-up prop with its carrier, so the delivery walk doubles as the pickup test: a
+	// prop left far behind clears the belief and the bot fetches it again.
 	float m_objlastcarrypress;
 	float m_objcarrypressstart;
 	float m_objcarryfaillog;
+	float m_objcarrytruesince;
+	float m_objcarrylostsince;
+	// Carry ground-truth tracking for IsCarriedProp: the last sampled prop and carrier
+	// origins and the last time the prop was seen moving with its carrier. A genuinely
+	// held prop translates with the player (the game only ever moves it that way), which
+	// tells a real carry apart from a +use latch aimed at a prop that never left the
+	// ground - the one case the m_hUseEntity ground truth cannot separate on its own.
+	Vector m_carrytrackprop;
+	Vector m_carrytrackbot;
+	float m_carrytrackstamp;
 	// Round tracking: a new round restarts the chain at objective 1, so any index left over
 	// from the previous round has to be dropped on the inactive -> active transition.
 	bool m_lastroundactive;

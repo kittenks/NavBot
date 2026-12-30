@@ -434,14 +434,19 @@ static bool WelderHeld(CNMRiHBot* bot)
 	return cls != nullptr && std::strcmp(cls, "tool_welder") == 0;
 }
 
-// NMRiH carries a picked-up prop with player_pickup: the prop is lifted to roughly
-// eye height and moves with its holder (observed live on nmo_suzhou obj06 gas can and
-// obj10 IED: ground can z~636 with the bot at z~632, carried can z~694 with the bot
-// at z~629). Proximity alone is NOT a grab - a bot standing over its own ungrabbed
-// prop is also within 192u, which used to arm a false carry belief and walk the bot
-// to the drop-off point empty handed. Parenting is checked first for engines that
-// attach the prop directly; the lift test covers player_pickup's physics hold.
-static bool IsCarriedProp(CNMRiHBot* bot, CBaseEntity* prop, const Vector& propcenter)
+// NMRiH carries a picked-up prop with player_pickup: the prop moves with its holder.
+// How high it rides depends on the prop - the obj06 gas can / obj10 IED were carried at
+// roughly eye height (~+65u, ground can z~636 with the bot at z~632, carried can z~694
+// with the bot at z~629), but the obj19 car battery is gripped low in front of the body
+// and measured only ~+31u above the carrier's origin. A single fixed lift test therefore
+// cannot cover every prop: the old +35u threshold passed the gas can but read a real
+// battery carry as "not carried", so the chain never advanced. Proximity alone is NOT a
+// grab either - a bot standing over its own ungrabbed prop is also within ~192u, which
+// used to arm a false carry belief. Parenting is checked first for engines that attach
+// the prop directly; otherwise a low lift that still stays right in front of the holder
+// counts, gated on flat range so a loose prop knocked upright a few metres away does not.
+static bool IsCarriedProp(CNMRiHBot* bot, CBaseEntity* prop, const Vector& propcenter,
+	Vector& trackprop, Vector& trackbot, float& trackstamp)
 {
 	if (prop == nullptr)
 	{
@@ -453,7 +458,192 @@ static bool IsCarriedProp(CNMRiHBot* bot, CBaseEntity* prop, const Vector& propc
 		return true;
 	}
 
-	return propcenter.z > bot->GetAbsOrigin().z + 35.0f;
+	// The game's own ground truth: NMRiH carries props through the HL2 player_pickup
+	// controller, so while a survivor really holds an item the world contains a
+	// player_pickup entity owned by that survivor and sitting at the held position
+	// (verified live on nmo_suzhou obj19: entity 14 = player_pickup, owner = the
+	// carrying bot, co-located with the battery while +use was held). This check must
+	// win over the geometry below because the held position FOLLOWS THE VIEW: a
+	// carrier aiming down at the item it just grabbed pins the prop at its own feet
+	// (+5..12u above the origin), so the lift test used to read a real carry as "not
+	// carried" and the retry loop released the hold every few seconds. The owner
+	// handle is read by name (m_hOwnerEntity), Send path first because that is the
+	// one the game replicates for this class - no fixed offsets anywhere.
+	{
+		struct PickupScan
+		{
+			CBaseEntity* owner;
+			const Vector* center;
+			bool found;
+
+			bool operator()(int index, edict_t* edict, CBaseEntity* entity)
+			{
+				if (entity == nullptr)
+				{
+					return true;
+				}
+
+				// The entprops wrapper resolves its entity argument as a reference
+				// (ReferenceToEntity), so pass the B-compat ref of the scanned
+				// entity, not the raw entindex: a bare index does not carry the
+				// serial bits and the lookup fails, which would silently make this
+				// ground-truth scan match nothing even during a real carry.
+				const int self = gamehelpers->EntityToBCompatRef(entity);
+				int ref = INVALID_EHANDLE_INDEX;
+
+				if (!entprops->GetEntPropEnt(self, Prop_Send, "m_hOwnerEntity", &ref) ||
+					ref == INVALID_EHANDLE_INDEX)
+				{
+					ref = INVALID_EHANDLE_INDEX;
+					entprops->GetEntPropEnt(self, Prop_Data, "m_hOwnerEntity", &ref);
+				}
+
+				if (ref == INVALID_EHANDLE_INDEX)
+				{
+					return true;
+				}
+
+				if (gamehelpers->ReferenceToEntity(ref) == owner &&
+					(UtilHelpers::getEntityOrigin(entity) - *center).Length() < 96.0f)
+				{
+					found = true;
+					return false;
+				}
+
+				return true;
+			}
+		};
+
+		PickupScan scan{ bot->GetEntity(), &propcenter, false };
+		UtilHelpers::ForEachEntityOfClassname("player_pickup", scan);
+
+		if (scan.found)
+		{
+			return true;
+		}
+	}
+
+	// Geometry fallback for engines that carry without a player_pickup controller:
+	// only a prop held at grip height counts, measured from the prop's ORIGIN and
+	// never from its bbox center. The caller passes WorldSpaceCenter as propcenter,
+	// and a tall prop lying untouched on the floor in front of the bot has a center
+	// 16..30u above its origin - the old "center > origin + 16" test therefore armed
+	// a carry belief on an un-grabbed item (observed live on nmo_suzhou obj19: the
+	// battery sat at the bot's feet, the bot stood wedged next to it for the whole
+	// round and the belief never cleared, so no re-fetch ever ran). Aim-down carries
+	// (prop pinned +5..12u at the carrier's feet) overlap the ground-prop band and
+	// are covered by the player_pickup scan above; this fallback only accepts the
+	// forward grip height (+25..64u) that a scan miss could otherwise lose. False
+	// negatives only cost a re-grab; false positives walk the bot to the drop-off
+	// empty handed forever, so err on the strict side.
+	const Vector proporg = UtilHelpers::getEntityOrigin(prop);
+	const Vector botorg = bot->GetAbsOrigin();
+	Vector flat = proporg - botorg;
+	flat.z = 0.0f;
+	const float dz = proporg.z - botorg.z;
+
+	// A prop that RESTS on a surface right below its origin is not held: map props
+	// park on ledges and shelves at exactly the grip-band height above the floor the
+	// bot stands on (observed live on nmo_suzhou obj10: the IED sat on a niche ledge
+	// +38u over the bot's feet, right inside the grip band, and the fallback armed a
+	// false carry that walked the bot to the drop-off empty handed). A genuinely held
+	// prop floats: whatever solid lies below it is a full grip distance away.
+	trace_t ground;
+	trace::line(proporg, proporg - Vector(0.0f, 0.0f, 20.0f), MASK_SOLID, prop, COLLISION_GROUP_NONE, ground);
+	const bool resting = ground.fraction < 1.0f && (proporg - ground.endpos).Length() < 16.0f;
+
+	// Ground truth: while NMRiH's player_pickup controller really holds an item the
+	// carrier's m_hUseEntity - the HL2 +use latch, read by NAME through the datamap,
+	// no offsets anywhere - points straight at the held prop. It is the same channel
+	// sm_nmsr_carry reports as "useent". The latch alone is not proof though: it also
+	// engages while a pickup press is still aimed at a prop that never left the
+	// ground. A genuinely held prop either MOVES WITH ITS CARRIER (the game only ever
+	// translates a held prop with the player) or floats while the carrier stands
+	// still. Movement correlation is the robust signal on stairs and sharp turns,
+	// where the old grip-height band flickered in and out of range mid-walk and the
+	// resulting "carry lost" clear released the very +use that was holding the prop -
+	// a self-inflicted drop (observed live on nmo_suzhou obj10: grab, walk, turn,
+	// flap, drop, re-fetch, forever).
+	{
+		const int self = gamehelpers->EntityToBCompatRef(bot->GetEntity());
+		int useidx = INVALID_EHANDLE_INDEX;
+		bool hasuse = entprops->GetEntPropEnt(self, Prop_Data, "m_hUseEntity", &useidx);
+
+		if (!hasuse || useidx == INVALID_EHANDLE_INDEX)
+		{
+			useidx = INVALID_EHANDLE_INDEX;
+			hasuse = entprops->GetEntPropEnt(self, Prop_Send, "m_hUseEntity", &useidx);
+		}
+
+		if (hasuse && useidx != INVALID_EHANDLE_INDEX && gamehelpers->ReferenceToEntity(useidx) == prop)
+		{
+			const Vector dprop = proporg - trackprop;
+			const Vector dbot = botorg - trackbot;
+
+			if (trackstamp > -999.0f && dprop.Length() >= 1.0f && (dprop - dbot).Length() <= 32.0f)
+			{
+				trackstamp = gpGlobals->curtime;
+			}
+
+			trackprop = proporg;
+			trackbot = botorg;
+
+			if (trackstamp > -999.0f)
+			{
+				const float age = gpGlobals->curtime - trackstamp;
+
+				if (age <= 2.0f)
+				{
+					return true;
+				}
+
+				// A stationary carrier keeps its hold even when the held prop settles
+				// into the ground band (the game pins an aim-down hold at the carrier's
+				// feet, +5..12u): a held item never re-attaches to the floor, so while
+				// nobody is walking away the recent-move hold stands.
+				if (age <= 6.0f && dbot.Length() < 1.0f)
+				{
+					return true;
+				}
+			}
+
+			// Latched and floating: held in front of a stationary carrier.
+			if (!resting)
+			{
+				trackstamp = gpGlobals->curtime;
+				return true;
+			}
+
+			// Latched but resting and never observed moving with the bot: a pickup
+			// press aimed at a prop that never left the ground. Not a carry.
+			return false;
+		}
+	}
+
+	// No latch on this prop: reset the tracker so the next real carry re-arms cleanly.
+	trackstamp = -1000.0f;
+	trackprop = proporg;
+	trackbot = botorg;
+
+	// Geometry fallback for engines that carry without a player_pickup controller:
+	// only a prop held at grip height counts, measured from the prop's ORIGIN and
+	// never from its bbox center. The caller passes WorldSpaceCenter as propcenter,
+	// and a tall prop lying untouched on the floor in front of the bot has a center
+	// 16..30u above its origin - the old "center > origin + 16" test therefore armed
+	// a carry belief on an un-grabbed item (observed live on nmo_suzhou obj19: the
+	// battery sat at the bot's feet, the bot stood wedged next to it for the whole
+	// round and the belief never cleared, so no re-fetch ever ran). Aim-down carries
+	// (prop pinned +5..12u at the carrier's feet) overlap the ground-prop band and
+	// are covered by the player_pickup scan above; this fallback only accepts the
+	// forward grip height (+25..64u) that a scan miss could otherwise lose. False
+	// negatives only cost a re-grab; false positives walk the bot to the drop-off
+	// empty handed forever, so err on the strict side.
+	if (flat.Length() >= 48.0f || dz <= 25.0f || dz >= 64.0f)
+	{
+		return false;
+	}
+
+	return !resting;
 }
 
 // Objective-hold priority gate: the combat branch in OnTaskUpdate must yield so the
@@ -492,6 +682,18 @@ bool CNMRiHBotMainTask::ShouldHoldWeldSpot(CNMRiHBot* bot)
 		 entry->kind != NMRiHObjectiveKind::CARRY))
 	{
 		return false;
+	}
+
+	// A carrier in transit must not fight. Engaging swings the view onto the zombie,
+	// can switch weapons and presses +attack, and the game's player_pickup releases
+	// the held prop on those inputs - the item then drops mid-route and the fetch
+	// loop restarts (observed live on nmo_suzhou obj21: grab the can, walk ~200u,
+	// meet a zombie, drop the can, re-fetch, repeat forever). The escort clears the
+	// zombies; the carrier's only job is to keep the +use hold and walk the item to
+	// the completion volume, exactly like the CARRY pickup hold below.
+	if (entry->kind == NMRiHObjectiveKind::CARRY && m_objinteractset)
+	{
+		return true;
 	}
 
 	// Same trigmodel resolution as RunTableObjective: the comma separated list is split
@@ -820,6 +1022,7 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 					m_objinteracttimer.Invalidate();
 					m_objlastcarrypress = -1000.0f;
 					m_objcarrypressstart = -1000.0f;
+					m_objcarrytruesince = -1.0f;
 					// Delivered (or consumed): stop pressing +use for the old prop.
 					bot->ClearCarryHold();
 				}
@@ -969,8 +1172,22 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		}
 	}
 
+	// A progress-weapon brush is often worked from a safe platform right above it:
+	// nmo_suzhou obj13 seals the brush into a fire pit that burns at floor level while
+	// a playerclip ledge hangs over the brush - a survivor stands on the ledge and
+	// works the tool downward into it. The pure 3D 64u test never accepts that spot
+	// (the ledge sits ~185u above the brush center in Z), so the bot walked off the
+	// safe ledge toward the brush center, burned in the fire and died before the bar
+	// ever started (observed live: weldlos=1 standing on the ledge, arrived=0, three
+	// burn deaths in a row at ground level). Accept the ledge spot as arrived when
+	// the bot is directly over the brush with clear line of sight down to it.
+	const Vector botpos = bot->GetAbsOrigin();
+	const bool weldplatform = progressweld && weldlos && trig != nullptr &&
+		(botpos - trigcenter).Length2D() <= 96.0f &&
+		botpos.z - trigcenter.z >= 24.0f && botpos.z - trigcenter.z <= 220.0f;
+
 	const bool arrived = progressweld
-		? (weldoverlap || (weldlos && bot->GetRangeTo(trigcenter) <= 64.0f))
+		? (weldoverlap || (weldlos && bot->GetRangeTo(trigcenter) <= 64.0f) || weldplatform)
 		: (progresseuse
 			? (bot->GetRangeTo(trigcenter) <= 128.0f && weldlos)
 			: (usestand ? (bot->GetRangeTo(standpos) <= standradius)
@@ -1148,10 +1365,20 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		// keeps a far-tool chase from looping when the pickup never activates.
 		bot->EnsureToolGranted(entry->tool.c_str());
 
+		// The grant above may have just put the tool in the bot's hands (GiveNamedItem
+		// plus activate runs on this same think), and the ground-tool walk below
+		// suspends the main task for its whole route: starting it on the granting think
+		// dragged a fully equipped bot on a multi-thousand-unit chase past its own
+		// objective (observed live on nmo_suzhou obj11: the active weapon was already
+		// tool_welder while the task kept restarting "NMRiH ToolFetch" 5166u from the
+		// brush). Re-check first. The same guard bounds the chase overall: a loose tool
+		// across the map is never worth the detour while the grant can supply one.
+		if (!bot->ActivateToolIfHeld(entry->tool.c_str()))
+		{
 		Vector toolorigin(0.0f, 0.0f, 0.0f);
 		CBaseEntity* tool = FindGroundTool(entry->tool.c_str(), pos, &toolorigin);
 
-		if (tool != nullptr)
+		if (tool != nullptr && bot->GetRangeTo(toolorigin) <= 2048.0f)
 		{
 			const bool nearTool = bot->GetRangeTo(toolorigin) <= 120.0f;
 
@@ -1176,31 +1403,51 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 
 			// Fall through to the arrival check and the weld/use logic on this same think.
 		}
+		}
 
 		// No tool anywhere on the map: keep working the objective so the stall stays
 		// visible in the diagnostic log instead of vanishing behind a silent return.
 	}
 
 	// A CARRY arm is a press timer, not proof of a grab (see the arm block in the
-	// CARRY case): if the prop is neither attached to the bot nor lifted to eye
+	// CARRY case): if the prop is neither attached to the bot nor lifted to grip
 	// height, the pickup never happened or the item was dropped while this task was
 	// suspended. Clear the arm here - before the arrival gate walks on to the
 	// drop-off point empty handed - so the stand switches back to the prop and the
 	// fetch restarts on this same think. A carrier in transit passes this test
 	// (the game moves the prop with its holder), so a real delivery is untouched.
-	if (entry->kind == NMRiHObjectiveKind::CARRY && m_objinteractset && target != nullptr &&
-		!IsCarriedProp(bot, target, targetorigin))
+	// Same 1.5s loss grace as the CARRY case below: one think of "not carried" is a
+	// sample hitch, not a drop, and an instant clear here releases the +use that is
+	// the only thing keeping the prop in the carrier's hands.
+	if (entry->kind == NMRiHObjectiveKind::CARRY && m_objinteractset && target != nullptr)
 	{
-		m_objinteractset = false;
-		m_objinteracttimer.Invalidate();
-		m_objlastcarrypress = -1000.0f;
-		m_objcarrypressstart = -1000.0f;
-		bot->ClearCarryHold();
-
-		if (gpGlobals->curtime - m_objcarryfaillog >= 10.0f)
+		if (IsCarriedProp(bot, target, targetorigin, m_carrytrackprop, m_carrytrackbot, m_carrytrackstamp))
 		{
-			m_objcarryfaillog = gpGlobals->curtime;
-			Msg("[NMRiH] CARRY: the item is no longer with the carrier - fetching it again\n");
+			m_objcarrylostsince = -1.0f;
+		}
+		else
+		{
+			if (m_objcarrylostsince < 0.0f)
+			{
+				m_objcarrylostsince = gpGlobals->curtime;
+			}
+
+			if (gpGlobals->curtime - m_objcarrylostsince >= 1.5f)
+			{
+				m_objinteractset = false;
+				m_objinteracttimer.Invalidate();
+				m_objlastcarrypress = -1000.0f;
+				m_objcarrypressstart = -1000.0f;
+				m_objcarrytruesince = -1.0f;
+				m_objcarrylostsince = -1.0f;
+				bot->ClearCarryHold();
+
+				if (gpGlobals->curtime - m_objcarryfaillog >= 10.0f)
+				{
+					m_objcarryfaillog = gpGlobals->curtime;
+					Msg("[NMRiH] CARRY: the item is no longer with the carrier - fetching it again\n");
+				}
+			}
 		}
 	}
 
@@ -1276,9 +1523,13 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 			{
 				bot->GetControlInterface()->PressUseButton(0.5f);
 
+				// StartUsing needs "other" to be the held tool: FirePlayerUse passes the
+				// player itself, which IsValidWeapon rejects, so the game never stamps
+				// user/elapsed (observed: user=-1 elapsed=0 with the bot standing in the
+				// brush pressing +use +attack2 for minutes).
 				if (trig != nullptr)
 				{
-					bot->ForcePlayerUse(trig);
+					bot->ForcePlayerWeld(trig, bot->GetActiveWeapon());
 				}
 
 				if (ExtinguisherHoseStowed(bot))
@@ -1339,7 +1590,9 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 			if (vcls != nullptr && std::strcmp(vcls, "trigger_progress_weapon") == 0)
 			{
 				bot->GetControlInterface()->PressUseButton(0.5f);
-				bot->ForcePlayerUse(trig);
+				// Same StartUsing wiring as the target branch above: the game's own
+				// weld entry with the held tool as "other".
+				bot->ForcePlayerWeld(trig, bot->GetActiveWeapon());
 
 				if (ExtinguisherHoseStowed(bot))
 				{
@@ -1435,14 +1688,35 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		// delivering thin air to the completion volume forever.
 		if (m_objinteractset)
 		{
-			const bool carried = IsCarriedProp(bot, target, targetorigin);
+			const bool carried = IsCarriedProp(bot, target, targetorigin, m_carrytrackprop, m_carrytrackbot, m_carrytrackstamp);
 
 			if (carried)
 			{
 				// Keep the press alive from the bot's own update: the delivery walk to
 				// the drop-off point suspends this task for the whole route and a lapsed
 				// +use would drop the prop mid-route.
+				m_objcarrylostsince = -1.0f;
 				bot->SetCarryHold(UtilHelpers::IndexOfEntity(target));
+				break;
+			}
+
+			// Loss hysteresis: one think of "not carried" is NOT a drop. The game's
+			// held position swings with the view and can dip out of every check for a
+			// frame on a sharp turn, and a premature ClearCarryHold below releases the
+			// +use that is the only thing keeping the prop in hand - the belief would
+			// drop a prop the game had never lost (observed live on nmo_suzhou obj12:
+			// armed, delivery walk started, self-released seconds later). Keep holding
+			// through the grace window and only treat the item as gone once it has
+			// stayed gone.
+			if (m_objcarrylostsince < 0.0f)
+			{
+				m_objcarrylostsince = gpGlobals->curtime;
+			}
+
+			bot->SetCarryHold(UtilHelpers::IndexOfEntity(target));
+
+			if (gpGlobals->curtime - m_objcarrylostsince < 1.5f)
+			{
 				break;
 			}
 
@@ -1450,6 +1724,8 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 			m_objinteracttimer.Invalidate();
 			m_objlastcarrypress = -1000.0f;
 			m_objcarrypressstart = -1000.0f;
+			m_objcarrytruesince = -1.0f;
+			m_objcarrylostsince = -1.0f;
 			// The prop is gone from the carrier: release +use (the hold would otherwise
 			// keep it down with no edge left to re-grab on) and fetch it again.
 			bot->ClearCarryHold();
@@ -1483,42 +1759,101 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 
 			if ((eye - targetorigin).Length() > 80.0f)
 			{
-				// Out of range: restart the press window so the 2.5s arm below can
-				// only fire on a sustained in-range press, not on a stale timestamp
-				// left over from an earlier approach.
+				// Out of range: restart the press window so the sustained-carry arm
+				// below can only fire on an in-range hold, not on a stale timestamp
+				// left over from an earlier approach. Walk to within 25u of the item:
+				// the default nav arrival left the bot ~50u out, where the eye-to-prop
+				// distance (~78u) flickered right around the 80u press gate and the
+				// fetch loop oscillated between "walk complete" and "out of range"
+				// instead of ever pressing (observed live on nmo_suzhou obj06).
 				m_objcarrypressstart = -1000.0f;
+				m_objcarrytruesince = -1.0f;
 
 				return AITask<CNMRiHBot>::PauseFor(
-					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, targetorigin, "NMRiH CarryItem", false, false),
+					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, targetorigin, "NMRiH CarryItem", false, false, false, 25.0f),
 					"Moving to the pickup item!");
+			}
+
+			// Stamp the press session start BEFORE the retry check below reads it: on the
+			// first in-range think the stale -1000 sentinel would otherwise satisfy the
+			// 3s "never lifted" test and release the very press edge that was meant to grab.
+			if (m_objcarrypressstart < 0.0f)
+			{
+				m_objcarrypressstart = gpGlobals->curtime;
+				Msg("[NMRiH] CARRY: holding +use at the item\n");
 			}
 
 			IPlayerController* control = bot->GetControlInterface();
 
 			if (control != nullptr)
 			{
+				// Keep the view ON the item for the whole press. The game's pickup only
+				// reacts to a +use edge whose use trace sees the prop, and the combat aim
+				// system tugs the view toward visible zombies every tick (observed live
+				// on nmo_suzhou obj06: the eye trace sat on zombies hundreds of units
+				// away and m_hUseEntity never latched onto the can), so the item aim must
+				// be re-asserted on every think to win that race often enough. The held
+				// height does not matter for the carry belief any more - the player_pickup
+				// ground truth in IsCarriedProp covers it - and the delivery walk aims
+				// forward on its own, which lifts the prop to its real carrying height
+				// once it is genuinely in hand.
 				control->SnapAimAt(targetorigin, IPlayerController::LOOK_CRITICAL);
 
-				if (gpGlobals->curtime - m_objlastcarrypress >= 0.6f)
+				// The snap only pins the view for a single frame - RunLook consumes the
+				// snap and then keeps converging on the last AimAt target, and the combat
+				// aim re-asserts at tick rate - so between task thinks the view drifts
+				// right back onto the nearest zombie and the held +use trace sweeps past
+				// the item (observed live on nmo_suzhou obj20: eye angles sampled 20deg
+				// off the prop every time while +use was held). Register the item as a
+				// LOOK_CRITICAL aim as well: while it is active the priority guard inside
+				// AimAt rejects the LOOK_COMBAT tug and the view converges onto the prop
+				// and STAYS there, so every tick of the held press traces the item.
+				control->AimAt(targetorigin, IPlayerController::LOOK_CRITICAL, 0.6f, "NMRiH carry pickup aim");
+
+				// Hold +use continuously instead of pulsing it. NMRiH's player_pickup
+				// drops a carried prop the instant the press lapses, and the old
+				// 0.35s-on / 0.25s-off pulse dropped it back to the ground between every
+				// attempt (observed live on nmo_suzhou obj19: the battery bobbed +8<->+31u
+				// around the carrier's feet for a whole round while the belief never held).
+				// One sustained press gives the game's pickup trace a single clean edge to
+				// grab with and keeps the prop in hand afterwards.
+				control->PressUseButton(0.5f);
+
+				// A press that never lifted the prop means the first use trace missed (the
+				// prop slid, or the aim was a frame early): drop the hold for a moment so
+				// the next think's press is a fresh edge. Only done while nothing is
+				// actually in hand, so a real carry is never released. The press session
+				// restarts too, so the next press edge fires again with the view snapped
+				// onto the item.
+				if (!IsCarriedProp(bot, target, targetorigin, m_carrytrackprop, m_carrytrackbot, m_carrytrackstamp) &&
+					gpGlobals->curtime - m_objcarrypressstart >= 3.0f &&
+					gpGlobals->curtime - m_objlastcarrypress >= 1.5f)
 				{
 					m_objlastcarrypress = gpGlobals->curtime;
-					control->PressUseButton(0.35f);
+					m_objcarrypressstart = -1000.0f;
+					control->ReleaseUseButton();
 				}
 			}
 
-			if (m_objcarrypressstart < 0.0f)
+			// Arm only on a SUSTAINED carry: a single-think lift is physics noise (a zombie
+			// or the bot's own hull nudging the prop), so the belief waits until the prop has
+			// stayed in hand for a full second. This replaces the old fixed 6s press gate,
+			// which both waited too long (an idle carrier drops the prop meanwhile) and
+			// armed on one lucky think.
+			if (IsCarriedProp(bot, target, targetorigin, m_carrytrackprop, m_carrytrackbot, m_carrytrackstamp))
 			{
-				m_objcarrypressstart = gpGlobals->curtime;
-				Msg("[NMRiH] CARRY: pressing +use at the item\n");
+				if (m_objcarrytruesince < 0.0f)
+				{
+					m_objcarrytruesince = gpGlobals->curtime;
+				}
+			}
+			else
+			{
+				m_objcarrytruesince = -1.0f;
 			}
 
-			// Keep pulsing +use with the view snapped onto the prop until the game's
-			// player_pickup actually lifts it (observed ~6s of press edges on
-			// nmo_suzhou obj06). The old 2.5s timer armed the delivery walk before
-			// the grab, and the un-aimed +use hold from CNMRiHBot::Update() then
-			// turned away with the bot and dropped the prop mid-route.
-			if (gpGlobals->curtime - m_objcarrypressstart >= 6.0f &&
-				IsCarriedProp(bot, target, targetorigin))
+			if (m_objcarrytruesince >= 0.0f &&
+				gpGlobals->curtime - m_objcarrytruesince >= 1.0f)
 			{
 				m_objinteractset = true;
 				m_objinteracttimer.Start(6.0f);
@@ -1528,6 +1863,8 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 				// drops the prop, so hand it to the bot's own update (which keeps it
 				// held across the delivery walk that suspends this task).
 				bot->SetCarryHold(m_objtargetidx);
+
+				Msg("[NMRiH] CARRY: item secured, walking to the drop-off\n");
 			}
 
 			break;
@@ -2226,8 +2563,17 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 				}
 			}
 
+			// The table has no work for this think - usually because the completion
+			// brush is spawned a moment later by a point_template (nmo_suzhou obj11
+			// welder brush *442 appears only once someone reaches the alley). The
+			// fallback must therefore come back FAST: a map-wide roam kept the main
+			// task suspended for minutes while the brush sat ready, and the bot
+			// wandered toward the far end of the map instead of welding (observed
+			// live: Roam task aged 192s, brush resolvable the whole time). Keep the
+			// roam radius small so the destination is reached in seconds and the
+			// next think re-runs RunTableObjective right away.
 			return AITask<CNMRiHBot>::PauseFor(
-				new CBotSharedRoamTask<CNMRiHBot, CBaseBotPathCost>(bot, 10000.0f, true, -1.0f, true),
+				new CBotSharedRoamTask<CNMRiHBot, CBaseBotPathCost>(bot, 384.0f, true, -1.0f, true),
 				"Roaming NMRiH map between objectives!");
 		}
 
