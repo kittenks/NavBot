@@ -25,6 +25,8 @@ public:
 	void TryJoinGame() override;
 
 	void FirstSpawn() override;
+	void Spawn() override;
+	void Update() override;
 	bool IsAbleToBreak(CBaseEntity* entity, const int flags = 0) override;
 
 	int GetMyNMRiHTeam() const { return GetCurrentTeamIndex(); }
@@ -67,6 +69,15 @@ public:
 	// firearm mid-progress-bar (and to switch back once the objective is over).
 	void SetToolObjectiveActive(bool active) { m_toolobjective = active; }
 	bool BreakOutOfZombieGrab(const float grabrange = 60.0f);
+	// Hold-to-carry support for CARRY objectives: NMRiH releases a carried prop the
+	// moment +use stops, and the delivery walk suspends the main task (PauseFor), so
+	// the press has to be re-armed from the bot's own periodic update instead of the
+	// task's think. The main task refreshes the hold while a carry is in progress;
+	// it lapses on its own when the task stops refreshing (objective change, lost
+	// prop, death), which releases +use and lets a later pickup press fire a fresh
+	// edge.
+	void SetCarryHold(int entidx);
+	void ClearCarryHold();
 
 private:
 	mutable std::unique_ptr<CNMRiHBotBehavior> m_nmrihbehavior;
@@ -87,6 +98,10 @@ private:
 	// Timestamp of the last EnsureToolGranted grant, so a tool objective that never
 	// activates retries the GiveNamedItem fallback at a bounded rate instead of every think.
 	float m_lastToolGrantAttempt = -1000.0f;
+	// Carry hold state (see SetCarryHold): the prop entity index being carried and
+	// the time until which Update() keeps +use pressed. Refreshed by the main task.
+	int m_carryholdidx = -1;
+	float m_carryholduntil = 0.0f;
 
 	// Scans m_hMyWeapons for the best firearm the bot actually owns (preferred
 	// primaries first, sidearms excluded). Returns nullptr when the inventory

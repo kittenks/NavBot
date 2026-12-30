@@ -387,7 +387,7 @@ CBaseEntity* CNMRiHBotMainTask::FindGroundTool(const char* toolclass, const Vect
 // m_bUsingProgressTrigger only ever sets while the stream runs. A bot that only holds
 // Attack1 on the stowed extinguisher never produces a stream, so the bar stays at
 // zero no matter how long it stands in the brush (observed: atk=1 held for 40s with
-// hose=0 firing=0 usingprog=0). Welders have no hose and must keep the plain +attack.
+// hose=0 firing=0 usingprog=0). Welders cut with +attack2 (see WelderHeld).
 static bool ExtinguisherHoseStowed(CNMRiHBot* bot)
 {
 	CBaseEntity* weapon = bot->GetActiveWeapon();
@@ -412,6 +412,48 @@ static bool ExtinguisherHoseStowed(CNMRiHBot* bot)
 	}
 
 	return stowed == 0;
+}
+
+// True while the welder is the active weapon. NMRiH's tool_welder fills a
+// trigger_progress_weapon by holding RIGHT click (+attack2) while targeting the
+// brush (VDC: "holding Right Click when targeting the trigger_progress_weapon will
+// begin the cutting action, filling a progress bar") - pressing +attack never moves
+// the bar, so the objective used to stall with user=-1/elapsed=0 no matter how long
+// the bot stood in the brush.
+static bool WelderHeld(CNMRiHBot* bot)
+{
+	CBaseEntity* weapon = bot->GetActiveWeapon();
+
+	if (weapon == nullptr)
+	{
+		return false;
+	}
+
+	const char* cls = gamehelpers->GetEntityClassname(weapon);
+
+	return cls != nullptr && std::strcmp(cls, "tool_welder") == 0;
+}
+
+// NMRiH carries a picked-up prop with player_pickup: the prop is lifted to roughly
+// eye height and moves with its holder (observed live on nmo_suzhou obj06 gas can and
+// obj10 IED: ground can z~636 with the bot at z~632, carried can z~694 with the bot
+// at z~629). Proximity alone is NOT a grab - a bot standing over its own ungrabbed
+// prop is also within 192u, which used to arm a false carry belief and walk the bot
+// to the drop-off point empty handed. Parenting is checked first for engines that
+// attach the prop directly; the lift test covers player_pickup's physics hold.
+static bool IsCarriedProp(CNMRiHBot* bot, CBaseEntity* prop, const Vector& propcenter)
+{
+	if (prop == nullptr)
+	{
+		return false;
+	}
+
+	if (entities::HBaseEntity(prop).GetMoveParent() == bot->GetEntity())
+	{
+		return true;
+	}
+
+	return propcenter.z > bot->GetAbsOrigin().z + 35.0f;
 }
 
 // Objective-hold priority gate: the combat branch in OnTaskUpdate must yield so the
@@ -571,9 +613,10 @@ bool CNMRiHBotMainTask::ShouldHoldWeldSpot(CNMRiHBot* bot)
 
 	const Vector trigcenter = UtilHelpers::getWorldSpaceCenter(trig);
 
-	// Same arrival test as RunTableObjective: weld range plus a clear shot. The door
-	// plate carrying the weld point counts as clear (hit on the brush itself or a trace
-	// that ends right at it).
+	// Same arrival test as RunTableObjective: weld range plus a clear shot - or, since
+	// the door plate hides the shot the moment the bot stands under the brush, body
+	// overlap with the brush. Without the overlap arm the combat scan below stole the
+	// bot (glock out, welding abandoned) exactly while it stood in the brush.
 	if (bot->GetRangeTo(trigcenter) > 128.0f)
 	{
 		return false;
@@ -585,7 +628,11 @@ bool CNMRiHBotMainTask::ShouldHoldWeldSpot(CNMRiHBot* bot)
 	const CBaseEntity* hit = tr.m_pEnt;
 	const bool weldlos = !tr.DidHit() || hit == trig || tr.fraction >= 0.75f;
 
-	return weldlos;
+	const bool weldoverlap = UtilHelpers::pointIsWithinTrigger(trig, bot->GetEyeOrigin()) ||
+		UtilHelpers::pointIsWithinTrigger(trig, UtilHelpers::getWorldSpaceCenter(bot->GetEntity())) ||
+		UtilHelpers::pointIsWithinTrigger(trig, bot->GetAbsOrigin());
+
+	return weldlos || weldoverlap;
 }
 
 TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const CNMRiHObjectiveTable* table, const NMRiHObjectiveEntry* entry)
@@ -599,6 +646,14 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 	// flag is set the active welder/extinguisher is protected from the sidearm ->
 	// primary upgrade, and the upgrade switches back once the chain moves on.
 	bot->SetToolObjectiveActive(!entry->tool.empty());
+
+	// Only a CARRY objective keeps +use held (see CNMRiHBot::SetCarryHold): the chain
+	// moving on must release a carry hold that the delivery completed or the round
+	// reset walked away from.
+	if (entry->kind != NMRiHObjectiveKind::CARRY)
+	{
+		bot->ClearCarryHold();
+	}
 
 	// The lowest indexed living bot walks the exact spot; computed once here because
 	// both the target search and the follower ring below depend on it.
@@ -765,6 +820,8 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 					m_objinteracttimer.Invalidate();
 					m_objlastcarrypress = -1000.0f;
 					m_objcarrypressstart = -1000.0f;
+					// Delivered (or consumed): stop pressing +use for the old prop.
+					bot->ClearCarryHold();
 				}
 			}
 		}
@@ -852,6 +909,7 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 	// fallback in the USE/BURN case below needs.
 	bool progressweld = false;
 	bool weldlos = false;
+	bool weldoverlap = false;
 	bool progresseuse = false;
 
 	if (trig != nullptr && (target == nullptr || target == trig))
@@ -869,6 +927,15 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 			// right at the brush - the door plate carrying the weld point counts as clear.
 			CBaseEntity* hit = tr.m_pEnt;
 			weldlos = !tr.DidHit() || hit == trig || tr.fraction >= 0.75f;
+
+			// The bar only fills while the player's body is INSIDE the brush: nmo_suzhou
+			// hangs it at head height over a reachable stand point, so the door plate
+			// hides the shot the moment the bot stands under it. Body overlap (eye,
+			// center or feet inside the brush) is therefore what really counts - a bot
+			// that welded from 60u back with a clear shot never registered a user.
+			weldoverlap = UtilHelpers::pointIsWithinTrigger(trig, bot->GetEyeOrigin()) ||
+				UtilHelpers::pointIsWithinTrigger(trig, UtilHelpers::getWorldSpaceCenter(bot->GetEntity())) ||
+				UtilHelpers::pointIsWithinTrigger(trig, bot->GetAbsOrigin());
 		}
 		else if (wcls != nullptr && std::strcmp(wcls, "trigger_progress_use") == 0)
 		{
@@ -903,7 +970,7 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 	}
 
 	const bool arrived = progressweld
-		? (bot->GetRangeTo(trigcenter) <= 128.0f && weldlos)
+		? (weldoverlap || (weldlos && bot->GetRangeTo(trigcenter) <= 64.0f))
 		: (progresseuse
 			? (bot->GetRangeTo(trigcenter) <= 128.0f && weldlos)
 			: (usestand ? (bot->GetRangeTo(standpos) <= standradius)
@@ -1114,15 +1181,41 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		// visible in the diagnostic log instead of vanishing behind a silent return.
 	}
 
+	// A CARRY arm is a press timer, not proof of a grab (see the arm block in the
+	// CARRY case): if the prop is neither attached to the bot nor lifted to eye
+	// height, the pickup never happened or the item was dropped while this task was
+	// suspended. Clear the arm here - before the arrival gate walks on to the
+	// drop-off point empty handed - so the stand switches back to the prop and the
+	// fetch restarts on this same think. A carrier in transit passes this test
+	// (the game moves the prop with its holder), so a real delivery is untouched.
+	if (entry->kind == NMRiHObjectiveKind::CARRY && m_objinteractset && target != nullptr &&
+		!IsCarriedProp(bot, target, targetorigin))
+	{
+		m_objinteractset = false;
+		m_objinteracttimer.Invalidate();
+		m_objlastcarrypress = -1000.0f;
+		m_objcarrypressstart = -1000.0f;
+		bot->ClearCarryHold();
+
+		if (gpGlobals->curtime - m_objcarryfaillog >= 10.0f)
+		{
+			m_objcarryfaillog = gpGlobals->curtime;
+			Msg("[NMRiH] CARRY: the item is no longer with the carrier - fetching it again\n");
+		}
+	}
+
 	if (!arrived)
 	{
-		// Weld / progress-use objective: the completion brush is sealed inside a closed
-		// door or mounted on a wall and can never be walked into. Once the bot is already
-		// within work range, walking to the brush center only presses it against the
-		// geometry (worse line of sight, stalled thinks); hold the current spot with an
-		// immediately-completing go-to instead, so the next think re-checks line of sight
-		// and starts the sustained weld / use the moment it clears.
-		if ((progressweld || progresseuse) && bot->GetRangeTo(trigcenter) <= 128.0f)
+		// Weld / progress-use objective: a progress-use brush is mounted on a wall and
+		// can never be walked into. Once the bot is already within work range, walking to
+		// the brush center only presses it against the geometry (worse line of sight,
+		// stalled thinks); hold the current spot with an immediately-completing go-to
+		// instead, so the next think re-checks line of sight and starts the sustained use
+		// the moment it clears. A progress-WEAPON brush is different: it hangs at head
+		// height over walkable ground and the bar only fills inside it, so freezing at
+		// work range left the bot welded to a spot 30u short of the brush forever - it
+		// walks to the stand point under the brush instead (the branch below).
+		if (progresseuse && bot->GetRangeTo(trigcenter) <= 128.0f)
 		{
 			return AITask<CNMRiHBot>::PauseFor(
 				new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, bot->GetAbsOrigin(), "NMRiH Weld Hold", false, false, false, 4.0f),
@@ -1170,12 +1263,15 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 				m_objtargetidx = UtilHelpers::IndexOfEntity(target);
 			}
 
-			// trigger_progress_weapon (nmo_suzhou welder brush) needs a sustained attack
-			// with the held weapon, not a use input: the game's progress bar only fills
-			// while +attack is held inside the volume. The extinguisher additionally
-			// needs its hose equipped first (Attack2) or the spray never starts.
-			// The FGD defines use_length as "hold USE", so +use is held as well: the
-			// observed m_bUsingProgressTrigger never set with +attack alone.
+			// trigger_progress_weapon (nmo_suzhou welder brush) needs a sustained press
+			// with the held tool, not a use input. The welder fills the bar with its
+			// RIGHT click (+attack2) held while targeting the brush (VDC tool_welder:
+			// "holding Right Click when targeting the trigger_progress_weapon will
+			// begin the cutting action") - left click never moves the bar, which is why
+			// user/elapsed stayed 0 with the bot standing in the brush pressing
+			// +attack +use for minutes. The extinguisher additionally needs its hose
+			// equipped first (Attack2) or the spray never starts.
+			// The FGD defines use_length as "hold USE", so +use is held as well.
 			if (tcls != nullptr && std::strcmp(tcls, "trigger_progress_weapon") == 0)
 			{
 				bot->GetControlInterface()->PressUseButton(0.5f);
@@ -1189,6 +1285,11 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 				{
 					bot->GetControlInterface()->PressSecondaryAttackButton(0.3f);
 					bot->GetControlInterface()->AimAt(targetorigin, IPlayerController::LOOK_CRITICAL, 0.5f, "Equipping the extinguisher hose!");
+				}
+				else if (WelderHeld(bot))
+				{
+					bot->GetControlInterface()->PressSecondaryAttackButton(0.5f);
+					bot->GetControlInterface()->AimAt(targetorigin, IPlayerController::LOOK_CRITICAL, 0.5f, "Cutting the progress trigger with the welder!");
 				}
 				else
 				{
@@ -1244,6 +1345,13 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 				{
 					bot->GetControlInterface()->PressSecondaryAttackButton(0.3f);
 					bot->GetControlInterface()->AimAt(trigcenter, IPlayerController::LOOK_CRITICAL, 0.5f, "Equipping the extinguisher hose!");
+				}
+				else if (WelderHeld(bot))
+				{
+					// Welder cutting action is +attack2 (right click) held on the
+					// brush - see the same branch above for the full reasoning.
+					bot->GetControlInterface()->PressSecondaryAttackButton(0.5f);
+					bot->GetControlInterface()->AimAt(trigcenter, IPlayerController::LOOK_CRITICAL, 0.5f, "Cutting the progress trigger with the welder!");
 				}
 				else
 				{
@@ -1327,12 +1435,14 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		// delivering thin air to the completion volume forever.
 		if (m_objinteractset)
 		{
-			const bool carried = target != nullptr &&
-				(entities::HBaseEntity(target).GetMoveParent() == bot->GetEntity() ||
-					bot->GetRangeTo(targetorigin) <= 192.0f);
+			const bool carried = IsCarriedProp(bot, target, targetorigin);
 
 			if (carried)
 			{
+				// Keep the press alive from the bot's own update: the delivery walk to
+				// the drop-off point suspends this task for the whole route and a lapsed
+				// +use would drop the prop mid-route.
+				bot->SetCarryHold(UtilHelpers::IndexOfEntity(target));
 				break;
 			}
 
@@ -1340,6 +1450,9 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 			m_objinteracttimer.Invalidate();
 			m_objlastcarrypress = -1000.0f;
 			m_objcarrypressstart = -1000.0f;
+			// The prop is gone from the carrier: release +use (the hold would otherwise
+			// keep it down with no edge left to re-grab on) and fetch it again.
+			bot->ClearCarryHold();
 
 			if (gpGlobals->curtime - m_objcarryfaillog >= 10.0f)
 			{
@@ -1358,8 +1471,23 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		// along, the carry check above sends the bot back for it.
 		if (target != nullptr)
 		{
-			if (bot->GetRangeTo(targetorigin) > 110.0f)
+			// Stay inside the game's +use trace: it runs 85u from the eye. Measure the
+			// window from the EYE, not the bot's origin - a grabbed prop lifts to eye
+			// height, which pushed the old origin-based distance (64u of eye height
+			// plus the lift) out of the 44u window and aborted the press loop right
+			// after the grab: observed on nmo_suzhou obj10, where the IED held at eye
+			// height for ~40s but the belief never armed, so no delivery walk started.
+			// Ground prop case stays safe: at 44u horizontal the eye distance is
+			// sqrt(44^2 + 54^2) ~ 70u, well under the 85u trace.
+			const Vector eye = UtilHelpers::getEntityEyePosition(bot->GetEntity());
+
+			if ((eye - targetorigin).Length() > 80.0f)
 			{
+				// Out of range: restart the press window so the 2.5s arm below can
+				// only fire on a sustained in-range press, not on a stale timestamp
+				// left over from an earlier approach.
+				m_objcarrypressstart = -1000.0f;
+
 				return AITask<CNMRiHBot>::PauseFor(
 					new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, targetorigin, "NMRiH CarryItem", false, false),
 					"Moving to the pickup item!");
@@ -1384,11 +1512,22 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 				Msg("[NMRiH] CARRY: pressing +use at the item\n");
 			}
 
-			if (gpGlobals->curtime - m_objcarrypressstart >= 2.5f)
+			// Keep pulsing +use with the view snapped onto the prop until the game's
+			// player_pickup actually lifts it (observed ~6s of press edges on
+			// nmo_suzhou obj06). The old 2.5s timer armed the delivery walk before
+			// the grab, and the un-aimed +use hold from CNMRiHBot::Update() then
+			// turned away with the bot and dropped the prop mid-route.
+			if (gpGlobals->curtime - m_objcarrypressstart >= 6.0f &&
+				IsCarriedProp(bot, target, targetorigin))
 			{
 				m_objinteractset = true;
 				m_objinteracttimer.Start(6.0f);
 				m_objtargetidx = UtilHelpers::IndexOfEntity(target);
+
+				// The grab is real: from here the press must never lapse or the game
+				// drops the prop, so hand it to the bot's own update (which keeps it
+				// held across the delivery walk that suspends this task).
+				bot->SetCarryHold(m_objtargetidx);
 			}
 
 			break;

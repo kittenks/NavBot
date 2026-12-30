@@ -73,6 +73,68 @@ void CNMRiHBot::FirstSpawn()
 	engine->SetFakeClientConVarValue(GetEdict(), "cl_playermodel", "random");
 }
 
+void CNMRiHBot::Spawn()
+{
+	CBaseBot::Spawn();
+
+	// A fresh body never inherits a carry: a stale hold from the previous life would
+	// press +use on respawn and hand the spawn a stray use edge.
+	ClearCarryHold();
+}
+
+void CNMRiHBot::Update()
+{
+	CBaseBot::Update();
+
+	// Hold-to-carry (CARRY objectives): NMRiH runs a carried prop off the held +use
+	// button - the moment the press lapses the game drops it - and the delivery walk
+	// to the drop-off point suspends the main task for the whole route (PauseFor).
+	// Re-arm the press from the periodic update so the prop stays in hand across
+	// every task suspension. The main task refreshes the expiry while the carry is
+	// real; when it stops refreshing (objective done, prop lost) the hold lapses and
+	// +use releases, which also gives a later pickup press a fresh edge to grab with.
+	if (m_carryholdidx > 0 && gpGlobals->curtime <= m_carryholduntil && IsAlive())
+	{
+		CBaseEntity* prop = UtilHelpers::GetEntity(m_carryholdidx);
+
+		if (prop == nullptr)
+		{
+			m_carryholdidx = -1;
+		}
+		else
+		{
+			IPlayerController* control = GetControlInterface();
+
+			if (control != nullptr)
+			{
+				// Deliberately no aim snap: after the grab edge the carry is kept by
+				// the held button alone, and forcing the view onto the prop here would
+				// starve a carrier that has to fight its way to the drop-off of its
+				// combat aim.
+				control->PressUseButton(0.5f);
+			}
+		}
+	}
+}
+
+void CNMRiHBot::SetCarryHold(int entidx)
+{
+	if (entidx <= 0)
+	{
+		ClearCarryHold();
+		return;
+	}
+
+	m_carryholdidx = entidx;
+	m_carryholduntil = gpGlobals->curtime + 180.0f;
+}
+
+void CNMRiHBot::ClearCarryHold()
+{
+	m_carryholdidx = -1;
+	m_carryholduntil = 0.0f;
+}
+
 bool CNMRiHBot::IsAbleToBreak(CBaseEntity* entity, const int flags)
 {
 	if (entity != nullptr)
