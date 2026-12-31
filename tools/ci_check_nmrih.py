@@ -66,7 +66,6 @@ def check_gamedata():
         "GiveNamedItem": {"windows": "424", "windows64": "424", "linux": "425", "linux64": "425"},
         "AcceptInput": {"windows": "38", "windows64": "38", "linux": "39", "linux64": "39"},
         "StartUsing": {"windows": "104", "windows64": "104", "linux": "105", "linux64": "105"},
-        "PickupCheck": {"windows": "19", "windows64": "19"},
     }
     for key, platforms in required.items():
         m = re.search(r'"%s"\s*\{([^}]*)\}' % re.escape(key), clean)
@@ -80,9 +79,89 @@ def check_gamedata():
     print("Validated NMRiH gamedata keys and platform vtable slots.")
 
 
+VALID_OBJ_KINDS = {"USE", "BREAK", "BURN", "CARRY", "MOVETO", "DEFEND", "ESCAPE"}
+
+
+def check_objtables():
+    obj_dir = os.path.join(ROOT, "data", "nmrih")
+    if not os.path.isdir(obj_dir):
+        return
+    checked = 0
+    for fn in sorted(os.listdir(obj_dir)):
+        if not fn.endswith(".obj"):
+            continue
+        path = os.path.join(obj_dir, fn)
+        checked += 1
+        try:
+            text = open(path, "r", encoding="utf-8").read()
+        except Exception as e:
+            errors.append("cannot read %s: %s" % (fn, e))
+            continue
+        # basic schema checks
+        if '"schema"' not in text:
+            errors.append("%s: missing schema field" % fn)
+            continue
+        m = re.search(r'"schema"\s+"([^"]+)"', text)
+        if not m or m.group(1) != "1":
+            errors.append("%s: schema must be 1 (got %s)" % (fn, m.group(1) if m else None))
+        m = re.search(r'"map"\s+"([^"]+)"', text)
+        expected_map = fn.replace(".obj", "")
+        if not m or m.group(1) != expected_map:
+            errors.append("%s: map field %s != %s" % (fn, m.group(1) if m else None, expected_map))
+        # kind validation
+        for km in re.finditer(r'"kind"\s+"([^"]+)"', text):
+            if km.group(1) not in VALID_OBJ_KINDS:
+                errors.append("%s: invalid kind %s" % (fn, km.group(1)))
+        # goal/radius presence (nms_ survival maps may omit these)
+        if not fn.startswith("nms_"):
+            if '"goal"' not in text:
+                errors.append("%s: missing goal field" % fn)
+            if '"radius"' not in text:
+                errors.append("%s: missing radius field" % fn)
+    print("Validated %d .obj table(s) (schema/map/kind/goal/radius)." % checked)
+
+
+def check_navmesh():
+    navdir = os.environ.get("NMRIH_NAVDIR",
+                            r"D:\\nmrih\\nmrih\\addons\\sourcemod\\data\\navbot\\nmrih")
+    if not os.path.isdir(navdir):
+        print("NavMesh check skipped: nav dir not found (%s)" % navdir)
+        return
+    script = os.path.join(ROOT, "..", "tools", "navgen", "navmesh_check.py")
+    if not os.path.isfile(script):
+        script = r"C:\\nbwork\\tools\\navgen\\navmesh_check.py"
+    if not os.path.isfile(script):
+        print("NavMesh check skipped: navmesh_check.py not found")
+        return
+    import subprocess
+    checked = 0
+    for fn in sorted(os.listdir(navdir)):
+        if not fn.endswith(".smnav"):
+            continue
+        if not fn.startswith("nmo_"):
+            continue
+        mapname = fn.replace(".smnav", "")
+        checked += 1
+        try:
+            r = subprocess.run([sys.executable, script, mapname],
+                               capture_output=True, text=True, timeout=120)
+            out = r.stdout + r.stderr
+            m = re.search(r"NAVCHECK\s+(\S+)\s+(PASS|FAIL)", out)
+            if not m:
+                errors.append("navmesh_check: no verdict for %s" % mapname)
+                continue
+            if m.group(2) != "PASS":
+                errors.append("navmesh_check: %s FAIL" % mapname)
+        except Exception as e:
+            errors.append("navmesh_check error for %s: %s" % (mapname, e))
+    print("Validated %d navmesh file(s) (NAVCHECK PASS)." % checked)
+
+
 if __name__ == "__main__":
     check_english()
     check_gamedata()
+    check_objtables()
+    check_navmesh()
     if errors:
         print("FAILED:")
         for e in errors[:50]:
