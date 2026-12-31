@@ -5072,6 +5072,24 @@ namespace NavConnectivity
 					}
 				}
 			}
+
+			// Off-mesh links (drop-down, teleporter, jump) also connect islands.
+			for (const NavOffMeshConnection& link : area->GetOffMeshConnections())
+			{
+				const CNavArea* other = link.GetConnectedArea();
+
+				if (other == nullptr)
+				{
+					continue;
+				}
+
+				auto it = index.find(other);
+
+				if (it != index.end())
+				{
+					uf.Join(i, it->second);
+				}
+			}
 		}
 	}
 
@@ -5739,6 +5757,11 @@ struct NavIslandGap
 // through. Returns 0 = blocked, 1 = standing pass, 2 = crouch pass.
 static int NavGapHullPass(const Vector& pa, const Vector& pb, float& outFraction)
 {
+	// Door-aware: use the generator's walkable-entity filter so a gap that is
+	// only sealed by a closed door / breakable is still bridged. World geometry
+	// (walls, floors) still blocks the trace.
+	CTraceFilterWalkableEntities filter(nullptr, COLLISION_GROUP_PLAYER_MOVEMENT, WALK_THRU_EVERYTHING);
+
 	{
 		Vector start = pa;
 		Vector end = pb;
@@ -5746,7 +5769,7 @@ static int NavGapHullPass(const Vector& pa, const Vector& pb, float& outFraction
 		end.z += 16.0f;
 		trace_t tr;
 		trace::hull(start, end, Vector(-16.0f, -16.0f, 0.0f), Vector(16.0f, 16.0f, 72.0f),
-			MASK_PLAYERSOLID, nullptr, COLLISION_GROUP_PLAYER_MOVEMENT, tr);
+			MASK_PLAYERSOLID, &filter, tr);
 		outFraction = tr.fraction;
 
 		if (!tr.startsolid && tr.fraction >= 0.95f)
@@ -5762,7 +5785,7 @@ static int NavGapHullPass(const Vector& pa, const Vector& pb, float& outFraction
 		end.z += 1.0f;
 		trace_t tr;
 		trace::hull(start, end, Vector(-16.0f, -16.0f, 0.0f), Vector(16.0f, 16.0f, 36.0f),
-			MASK_PLAYERSOLID, nullptr, COLLISION_GROUP_PLAYER_MOVEMENT, tr);
+			MASK_PLAYERSOLID, &filter, tr);
 		outFraction = tr.fraction;
 
 		if (!tr.startsolid && tr.fraction >= 0.95f)
@@ -5808,6 +5831,127 @@ static void NavCollectIslandGaps(const std::vector<CNavArea*>& areas, const std:
 	std::sort(out.begin(), out.end(), [](const NavIslandGap& x, const NavIslandGap& y) {
 		return x.gap < y.gap;
 	});
+}
+
+struct NavDropGap
+{
+	CNavArea* a = nullptr;
+	CNavArea* b = nullptr;
+	Vector start;
+	Vector end;
+	float dz = 0.0f;
+	size_t island = 0;
+};
+
+// Drop-down fallback: find an island area with an open ledge that can drop onto
+// an area of the main island. Full generation only creates jump-down links up
+// to jump_crouch_height (64u), so platforms stacked above the main mesh (e.g.
+// nmo_cabin's spawn balcony, 104u above the main floor) end up sealed off.
+static bool NavFindDropGap(const std::vector<CNavArea*>& areas, const std::vector<std::vector<int>>& groups,
+	size_t island, NavDropGap& out)
+{
+	bool found = false;
+	NavDropGap best;
+	const unsigned int mask = TheNavMesh->GetGenerationTraceMask();
+	const Vector mins(-navgenparams->half_human_width, -navgenparams->half_human_width, 0.0f);
+	const Vector maxs(navgenparams->half_human_width, navgenparams->half_human_width, navgenparams->human_height);
+	const NavDirType dirs[4] = { NavDirType::NORTH, NavDirType::EAST, NavDirType::SOUTH, NavDirType::WEST };
+	int edges = 0, blockedOut = 0, noFloor = 0, badDz = 0, noArea = 0;
+	float minBadDz = 99999.0f, maxBadDz = -99999.0f;
+
+	for (int ai : groups[island])
+	{
+		CNavArea* a = areas[static_cast<size_t>(ai)];
+
+		for (NavDirType dir : dirs)
+		{
+			if (!a->IsEdge(dir))
+			{
+				continue;
+			}
+
+			edges++;
+			Vector edge = a->ComputeEdgePosition(dir);
+
+			// try several outward offsets: the nav area edge is often inset from
+			// the real brush ledge, so a short step-out still lands on the floor.
+			for (float offMul = 2.0f; offMul <= 6.0f && !found; offMul += 1.0f)
+			{
+				Vector ledge = a->ComputeEdgePosition(dir, navgenparams->half_human_width * offMul);
+
+				// 1) can we step out past the ledge (no railing / wall)?
+				Vector hStart = edge; hStart.z += navgenparams->step_height;
+				Vector hEnd = ledge; hEnd.z = hStart.z;
+				trace_t tr;
+				trace::hull(hStart, hEnd, mins, maxs, mask, nullptr, COLLISION_GROUP_NONE, tr);
+				if (tr.startsolid || tr.fraction < 0.99f)
+				{
+					if (offMul == 2.0f) blockedOut++;
+					continue;
+				}
+
+				// 2) drop straight down from beyond the ledge to the ground below
+				Vector dStart = ledge; dStart.z = edge.z + navgenparams->step_height;
+				Vector dEnd = ledge; dEnd.z = edge.z - (navgenparams->death_drop + 16.0f);
+				trace::hull(dStart, dEnd, mins, maxs, mask, nullptr, COLLISION_GROUP_NONE, tr);
+				if (tr.startsolid || tr.fraction >= 1.0f)
+				{
+					noFloor++;
+					continue;
+				}
+
+				const float dz = edge.z - tr.endpos.z;
+				if (dz <= navgenparams->jump_crouch_height || dz >= navgenparams->death_drop)
+				{
+					badDz++;
+					if (dz < minBadDz) minBadDz = dz;
+					if (dz > maxBadDz) maxBadDz = dz;
+					continue;
+				}
+
+				Vector landing = tr.endpos;
+				landing.z += navgenparams->step_height;
+				CNavArea* b = TheNavMesh->GetNavArea(landing, navgenparams->step_height * 3.0f);
+				if (b == nullptr || b == a)
+				{
+					noArea++;
+					continue;
+				}
+
+				bool inMain = false;
+				for (int bi : groups[0])
+				{
+					if (areas[static_cast<size_t>(bi)] == b)
+					{
+						inMain = true;
+						break;
+					}
+				}
+				if (!inMain)
+				{
+					continue;
+				}
+
+				if (!found || dz < best.dz)
+				{
+					best.a = a;
+					best.b = b;
+					best.start = ledge;
+					best.end = landing;
+					best.dz = dz;
+					best.island = island;
+					found = true;
+				}
+			}
+		}
+	}
+
+	Msg("[NavDrop] island#%i size=%i edges=%i blockedOut=%i noFloor=%i badDz=%i (dz %.1f..%.1f) noArea=%i found=%i \n",
+		static_cast<int>(island), static_cast<int>(groups[island].size()),
+		edges, blockedOut, noFloor, badDz, minBadDz, maxBadDz, noArea, found ? 1 : 0);
+
+	out = best;
+	return found;
 }
 
 CON_COMMAND_F(sm_navbot_nav_gaps, "Lists inter-island nav gaps with standing/crouch hull verdicts. Usage: sm_navbot_nav_gaps [maxgap=384] [maxdz=128] [limit=16]", FCVAR_GAMEDLL | FCVAR_CHEAT)
@@ -6028,6 +6172,31 @@ CON_COMMAND_F(sm_navbot_nav_bridge, "Bridges each island across its closest hull
 
 		if (!found)
 		{
+			// Drop-down fallback: bridge a vertically stacked island that has no
+			// ground-passable gap (full generation only links drops <= jump_crouch_height).
+			NavDropGap drop;
+			bool dropFound = false;
+
+			for (size_t g = 1; g < groups.size(); g++)
+			{
+				if (NavFindDropGap(areas, groups, g, drop))
+				{
+					dropFound = true;
+					break;
+				}
+			}
+
+			if (dropFound)
+			{
+				drop.a->ConnectTo(drop.b, OffMeshConnectionType::OFFMESH_DROP_DOWN, drop.start, drop.end);
+				bridged++;
+				Msg("[NavBridge] bridged island#%i via DROP_DOWN dz=%.1f #%u <%.0f, %.0f, %.0f> -> #%u <%.0f, %.0f, %.0f> \n",
+					static_cast<int>(drop.island), drop.dz,
+					drop.a->GetID(), drop.start.x, drop.start.y, drop.start.z,
+					drop.b->GetID(), drop.end.x, drop.end.y, drop.end.z);
+				continue;
+			}
+
 			Msg("[NavBridge] no passable gap within maxgap=%.0f maxdz=%.0f, stopping \n", maxgap, maxdz);
 			break;
 		}
