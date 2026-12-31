@@ -549,6 +549,8 @@ public:
 	}
 
 	unsigned int GetNavAreaCount( void ) const	{ return m_areaCount; }	// return total number of nav areas
+	// Register a newly created area into the mesh (grid + count), used by the nav create command.
+	void RegisterArea( CNavArea *area ) { AddNavArea( area ); }
 
 	// See GetNavAreaFlags_t for flags
 	CNavArea *GetNavArea( const Vector &pos, float beneathLimt = 120.0f ) const;	// given a position, return the nav area that IsOverlapping and is *immediately* beneath it

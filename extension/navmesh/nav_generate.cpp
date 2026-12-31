@@ -460,7 +460,11 @@ void CNavLadder::ConnectGeneratedLadder( float maxHeightAboveTopArea )
 		ConnectTo(topRightArea);
 	}
 
-	if (topBehindArea)
+	// Only disconnect the behind area when it is a distinct area. A large area
+	// that covers the whole ladder top is found by every direction (forward,
+	// left, right and behind); disconnecting "behind" would then drop the very
+	// connection just added above (observed with a manually created top area).
+	if (topBehindArea && topBehindArea != topForwardArea && topBehindArea != topLeftArea && topBehindArea != topRightArea)
 	{
 		topBehindArea->AddLadderDown( this );
 		Disconnect( topBehindArea );

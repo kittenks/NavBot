@@ -6298,6 +6298,135 @@ static void NavConnectivity_DisconnectFromMesh( CNavArea* target )
 	}
 }
 
+CON_COMMAND_F(sm_navbot_nav_create, "Creates a flat square nav area centered at a position. Usage: sm_navbot_nav_create <x> <y> <z> [size=120] [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	DECLARE_COMMAND_ARGS;
+
+	if (args.ArgC() < 4)
+	{
+		Msg("[NavCreate] usage: sm_navbot_nav_create <x> <y> <z> [size=120] [save] \n");
+		return;
+	}
+
+	if (!TheNavMesh->IsLoaded())
+	{
+		Msg("[NavCreate] no nav mesh is loaded. \n");
+		return;
+	}
+
+	Vector pos(static_cast<float>(std::atof(args[1])), static_cast<float>(std::atof(args[2])), static_cast<float>(std::atof(args[3])));
+	float size = 120.0f;
+	bool save = false;
+
+	for (int i = 4; i < args.ArgC(); i++)
+	{
+		if (strcmp(args[i], "save") == 0)
+		{
+			save = true;
+		}
+		else
+		{
+			float s = static_cast<float>(std::atof(args[i]));
+
+			if (s >= 20.0f)
+			{
+				size = s;
+			}
+		}
+	}
+
+	const float half = size * 0.5f;
+	CNavArea* area = TheNavMesh->CreateArea();
+	Vector nw(pos.x - half, pos.y - half, pos.z);
+	Vector ne(pos.x + half, pos.y - half, pos.z);
+	Vector se(pos.x + half, pos.y + half, pos.z);
+	Vector sw(pos.x - half, pos.y + half, pos.z);
+	area->Build(nw, ne, se, sw);
+	TheNavAreas.AddToTail(area);
+	TheNavMesh->RegisterArea(area);
+	Msg("[NavCreate] created area #%u center=<%.0f, %.0f, %.0f> size=%.0f \n", area->GetID(), pos.x, pos.y, pos.z, size);
+
+	if (save)
+	{
+		Msg(TheNavMesh->Save() ? "[NavCreate] nav mesh saved. \n" : "[NavCreate] FAILED to save the nav mesh. \n");
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_ladder, "Creates a nav ladder between a bottom and top point and connects it to nearby areas. Usage: sm_navbot_nav_ladder <botx> <boty> <botz> <topx> <topy> <topz> [width=16] [west|east|north|south] [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	DECLARE_COMMAND_ARGS;
+
+	if (args.ArgC() < 7)
+	{
+		Msg("[NavLadder] usage: sm_navbot_nav_ladder <botx> <boty> <botz> <topx> <topy> <topz> [width=16] [west|east|north|south] [save] \n");
+		return;
+	}
+
+	if (!TheNavMesh->IsLoaded())
+	{
+		Msg("[NavLadder] no nav mesh is loaded. \n");
+		return;
+	}
+
+	Vector bottom(static_cast<float>(std::atof(args[1])), static_cast<float>(std::atof(args[2])), static_cast<float>(std::atof(args[3])));
+	Vector top(static_cast<float>(std::atof(args[4])), static_cast<float>(std::atof(args[5])), static_cast<float>(std::atof(args[6])));
+	float width = 16.0f;
+	Vector2D dir(0.0f, -1.0f); // north default
+	bool save = false;
+
+	for (int i = 7; i < args.ArgC(); i++)
+	{
+		const char* a = args[i];
+
+		if (strcmp(a, "save") == 0)
+		{
+			save = true;
+		}
+		else if (strcmp(a, "west") == 0) { dir.Init(-1.0f, 0.0f); }
+		else if (strcmp(a, "east") == 0) { dir.Init(1.0f, 0.0f); }
+		else if (strcmp(a, "north") == 0) { dir.Init(0.0f, -1.0f); }
+		else if (strcmp(a, "south") == 0) { dir.Init(0.0f, 1.0f); }
+		else
+		{
+			float w = static_cast<float>(std::atof(a));
+
+			if (w >= 4.0f)
+			{
+				width = w;
+			}
+		}
+	}
+
+	TheNavMesh->CreateLadder(top, bottom, width, dir, 0.0f);
+	Msg("[NavLadder] created ladder bottom=<%.0f, %.0f, %.0f> top=<%.0f, %.0f, %.0f> width=%.0f dir=<%.0f, %.0f> ladders=%i \n",
+		bottom.x, bottom.y, bottom.z, top.x, top.y, top.z, width, dir.x, dir.y,
+		static_cast<int>(TheNavMesh->GetLadders().Count()));
+
+	if (save)
+	{
+		Msg(TheNavMesh->Save() ? "[NavLadder] nav mesh saved. \n" : "[NavLadder] FAILED to save the nav mesh. \n");
+	}
+}
+
+CON_COMMAND_F(sm_navbot_nav_getarea, "Debug: reports GetNavArea (grid) vs GetNearestNavArea at a position. Usage: sm_navbot_nav_getarea <x> <y> <z> [beneath=120]", FCVAR_GAMEDLL | FCVAR_CHEAT)
+{
+	DECLARE_COMMAND_ARGS;
+
+	if (args.ArgC() < 4)
+	{
+		Msg("[NavGetArea] usage: sm_navbot_nav_getarea <x> <y> <z> [beneath=120] \n");
+		return;
+	}
+
+	Vector pos(static_cast<float>(std::atof(args[1])), static_cast<float>(std::atof(args[2])), static_cast<float>(std::atof(args[3])));
+	float beneath = args.ArgC() >= 5 ? static_cast<float>(std::atof(args[4])) : 120.0f;
+	CNavArea* a = TheNavMesh->GetNavArea(pos, beneath);
+	CNavArea* nearestArea = TheNavMesh->GetNearestNavArea(pos, 512.0f);
+	Msg("[NavGetArea] pos=<%.0f, %.0f, %.0f> beneath=%.0f -> grid=%u nearest=%u \n",
+		pos.x, pos.y, pos.z, beneath,
+		a != nullptr ? a->GetID() : 0u, nearestArea != nullptr ? nearestArea->GetID() : 0u);
+}
+
 CON_COMMAND_F(sm_navbot_nav_delete, "Deletes nav areas by id. Usage: sm_navbot_nav_delete <id> [id2] ... [save]", FCVAR_GAMEDLL | FCVAR_CHEAT)
 {
 	DECLARE_COMMAND_ARGS;
