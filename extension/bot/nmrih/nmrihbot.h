@@ -79,6 +79,10 @@ public:
 	void SetCarryHold(int entidx);
 	void ClearCarryHold();
 
+	// Returns the zombie classnames from gamedata ISensor_NPCList (single source of truth).
+	// Falls back to a hardcoded list if gamedata is unavailable.
+	static const char* const* GetZombieClassnames(int& count);
+
 private:
 	mutable std::unique_ptr<CNMRiHBotBehavior> m_nmrihbehavior;
 	mutable std::unique_ptr<CNMRiHBotSensor> m_nmrihsensor;

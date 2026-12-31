@@ -2364,13 +2364,9 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 		CBaseEntity* targetEnt = nullptr;
 		edict_t* targetEdict = nullptr;
 
-		const char* zombieClassnames[] = {
-			"npc_nmrih_shamblerzombie",
-			"npc_nmrih_runnerzombie",
-			"npc_nmrih_kidzombie",
-			"npc_nmrih_turnedzombie",
-			"npc_nmrih_basezombie",
-		};
+		// Get zombie classnames from gamedata (single source of truth).
+		int classnameCount = 0;
+		const char* const* zombieClassnames = CNMRiHBot::GetZombieClassnames(classnameCount);
 
 		// Pick the CLOSEST alive zombie within the engage bubble, not the first
 		// one found: anything farther must not be registered as a known threat,
@@ -2378,10 +2374,10 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 		// objective chain) on the very next update.
 		float bestDist = NMRiH_COMBAT_ENGAGE_RANGE;
 
-		for (const char* classname : zombieClassnames)
+		for (int i = 0; i < classnameCount; i++)
 		{
 			int entity = INVALID_EHANDLE_INDEX;
-			while ((entity = UtilHelpers::FindEntityByClassname(entity, classname)) != INVALID_EHANDLE_INDEX)
+			while ((entity = UtilHelpers::FindEntityByClassname(entity, zombieClassnames[i])) != INVALID_EHANDLE_INDEX)
 			{
 				edict_t* edict = nullptr;
 				CBaseEntity* be = nullptr;

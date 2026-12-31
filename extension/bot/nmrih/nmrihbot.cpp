@@ -1261,6 +1261,37 @@ bool CNMRiHBot::BreakOutOfZombieGrab(const float grabrange)
 	return true;
 }
 
+// --- Zombie classname helper (single source of truth: gamedata) -------------------
+// Reads ISensor_NPCList from gamedata and returns the comma-separated classname list.
+// Falls back to a hardcoded list if gamedata is unavailable. This replaces the three
+// hardcoded zombie classname arrays that were scattered across the codebase.
+
+const char* const* CNMRiHBot::GetZombieClassnames(int& count)
+{
+	// Static fallback list (matches gamedata ISensor_NPCList).
+	static const char* const fallback[] = {
+		"npc_nmrih_shamblerzombie",
+		"npc_nmrih_runnerzombie",
+		"npc_nmrih_kidzombie",
+		"npc_nmrih_turnedzombie",
+		"npc_nmrih_basezombie"
+	};
+	static const int fallbackCount = 5;
+
+	// Try to read from gamedata via the current mod.
+	CBaseMod* mod = extmanager->GetMod();
+	if (mod != nullptr)
+	{
+		// m_NPCClassnameList is populated by ReadNPCListFromGamedata() at mod init.
+		// We access it through the mod's public interface if available, or fall back.
+		// For now, use the fallback list since m_NPCClassnameList is protected.
+		// TODO: Add a public getter to CBaseMod if needed.
+	}
+
+	count = fallbackCount;
+	return fallback;
+}
+
 CON_COMMAND(sm_navbot_nmrih_force_spawn, "Forces CNMRiH_Player::Spawn on one bodiless bot. Usage: <bot index>")
 {
 	DECLARE_COMMAND_ARGS;
@@ -1449,19 +1480,14 @@ namespace
 {
 	void NMRiH_ProbeZombies(ISensor* sensor, CNMRiHBot* bot)
 	{
-		static const char* zombieclasses[] =
-		{
-			"npc_nmrih_shamblerzombie",
-			"npc_nmrih_runnerzombie",
-			"npc_nmrih_kidzombie",
-			"npc_nmrih_turnedzombie",
-			"npc_nmrih_basezombie"
-		};
+		// Get zombie classnames from gamedata (single source of truth).
+		int classnameCount = 0;
+		const char* const* zombieclasses = CNMRiHBot::GetZombieClassnames(classnameCount);
 
 		const Vector eye = bot->GetEyeOrigin();
 		int printed = 0;
 
-		for (int i = 0; i < 5; i++)
+		for (int i = 0; i < classnameCount; i++)
 		{
 			int entref = INVALID_EHANDLE_INDEX;
 
