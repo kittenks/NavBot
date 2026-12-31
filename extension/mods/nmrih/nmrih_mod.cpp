@@ -359,7 +359,7 @@ void CNMRiHMod::UpdateObjectivePositions()
 		{
 			Vector zoneCenter = UtilHelpers::getWorldSpaceCenter(entity);
 			float radius = nmrih_extract_radius.GetFloat();
-		ICollideable* collide = entity->GetCollideable();
+		ICollideable* collide = reinterpret_cast<IServerUnknown*>(entity)->GetCollideable();
 		if (collide != nullptr)
 		{
 			const Vector& obbMins = collide->OBBMins();
@@ -367,7 +367,7 @@ void CNMRiHMod::UpdateObjectivePositions()
 			const float halfX = (obbMaxs.x - obbMins.x) * 0.5f;
 			const float halfY = (obbMaxs.y - obbMins.y) * 0.5f;
 			const float halfZ = (obbMaxs.z - obbMins.z) * 0.5f;
-			const float hullRadius = std::max({halfX, halfY, halfZ});
+			const float hullRadius = std::max(std::max(halfX, halfY), halfZ);
 			if (hullRadius > 8.0f && hullRadius < 4096.0f)
 			{
 				radius = hullRadius;
