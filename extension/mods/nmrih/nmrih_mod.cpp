@@ -358,7 +358,21 @@ void CNMRiHMod::UpdateObjectivePositions()
 		if (entity)
 		{
 			Vector zoneCenter = UtilHelpers::getWorldSpaceCenter(entity);
-			const float radius = nmrih_extract_radius.GetFloat();
+			float radius = nmrih_extract_radius.GetFloat();
+		ICollideable* collide = entity->GetCollideable();
+		if (collide != nullptr)
+		{
+			const Vector& obbMins = collide->OBBMins();
+			const Vector& obbMaxs = collide->OBBMaxs();
+			const float halfX = (obbMaxs.x - obbMins.x) * 0.5f;
+			const float halfY = (obbMaxs.y - obbMins.y) * 0.5f;
+			const float halfZ = (obbMaxs.z - obbMins.z) * 0.5f;
+			const float hullRadius = std::max({halfX, halfY, halfZ});
+			if (hullRadius > 8.0f && hullRadius < 4096.0f)
+			{
+				radius = hullRadius;
+			}
+		}
 
 			// If the brush center is not on/near the navmesh (e.g. a helicopter-attached
 			// trigger high above the map) and a ground extract point exists, hold the
