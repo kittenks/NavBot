@@ -334,21 +334,47 @@ void CNMRiHMod::UpdateObjectivePositions()
 	m_extractTime = nmrih_extract_time.GetFloat();
 	m_activeObjectiveCount = 0;
 
-	// The extraction volume is a brush, so its center and half extents describe the area the
-	// survivor has to hold. Without the volume only the extract point coordinate is known.
-	auto extractionCollector = [this](int index, edict_t* edict, CBaseEntity* entity) -> bool
+	// Collect the ground extraction marker first. On many objective maps the
+	// func_nmrih_extractionzone brush is attached to the extraction helicopter and sits far
+	// above the walkable navmesh, so the nmrih_extract_point is the real reachable target.
+	Vector extractPointPos;
+	bool hasExtractPoint = false;
+	auto extractPointCollector = [&extractPointPos, &hasExtractPoint](int index, edict_t* edict, CBaseEntity* entity) -> bool
 	{
 		if (entity)
 		{
-			m_extractionPos = UtilHelpers::getWorldSpaceCenter(entity);
+			extractPointPos = UtilHelpers::getWorldSpaceCenter(entity);
+			hasExtractPoint = true;
+			return false;
+		}
+		return true;
+	};
+	UtilHelpers::ForEachEntityOfClassname("nmrih_extract_point", extractPointCollector);
+
+	// The extraction volume is a brush, so its center and half extents describe the area the
+	// survivor has to hold. Without the volume only the extract point coordinate is known.
+	auto extractionCollector = [this, &extractPointPos, &hasExtractPoint](int index, edict_t* edict, CBaseEntity* entity) -> bool
+	{
+		if (entity)
+		{
+			Vector zoneCenter = UtilHelpers::getWorldSpaceCenter(entity);
+			const float radius = nmrih_extract_radius.GetFloat();
+
+			// If the brush center is not on/near the navmesh (e.g. a helicopter-attached
+			// trigger high above the map) and a ground extract point exists, hold the
+			// extract point instead so the bot can actually stand inside the volume.
+			if (hasExtractPoint && TheNavMesh != nullptr && TheNavMesh->IsLoaded())
+			{
+				if (TheNavMesh->GetNearestNavArea(zoneCenter, 256.0f) == nullptr)
+				{
+					zoneCenter = extractPointPos;
+				}
+			}
+
+			m_extractionPos = zoneCenter;
 			m_hasExtractionPos = true;
-			m_extractZoneCenter = m_extractionPos;
-
-			// The brush extents are not reachable from here (CBaseEntity is only forward declared
-			// in this translation unit), so the hold volume uses a configurable radius around the
-			// brush center. 256 units covers the nmo_suzhou extraction brush.
-			m_extractZoneRadius = nmrih_extract_radius.GetFloat();
-
+			m_extractZoneCenter = zoneCenter;
+			m_extractZoneRadius = radius;
 			m_hasExtractZone = true;
 			return false;
 		}
@@ -357,22 +383,11 @@ void CNMRiHMod::UpdateObjectivePositions()
 
 	UtilHelpers::ForEachEntityOfClassname("func_nmrih_extractionzone", extractionCollector);
 
-	// nmrih_extract_point is a separate entity from the brush; use it when the map has no brush
-	// volume so the bots still head for the right place.
-	if (!m_hasExtractionPos)
+	// No brush volume: fall back to the extract point so the bots still head for the right place.
+	if (!m_hasExtractionPos && hasExtractPoint)
 	{
-		auto extractPointCollector = [this](int index, edict_t* edict, CBaseEntity* entity) -> bool
-		{
-			if (entity)
-			{
-				m_extractionPos = UtilHelpers::getWorldSpaceCenter(entity);
-				m_hasExtractionPos = true;
-				return false;
-			}
-			return true;
-		};
-
-		UtilHelpers::ForEachEntityOfClassname("nmrih_extract_point", extractPointCollector);
+		m_extractionPos = extractPointPos;
+		m_hasExtractionPos = true;
 	}
 
 	// Find objective markers. Some objective maps may have multiple objective entities.
