@@ -18,8 +18,8 @@
 		"order"	"101"
 		"kind"	"MOVETO"
 		"boundary"	"sewer_way_boundary"
-		"goal"	"-1248.0 -1184.0 64.0"
-		"radius"	"320"
+		"goal"	"-1268.0 -1202.0 56.0"
+		"radius"	"240"
 		"trigmodel"	"*61"
 	}
 

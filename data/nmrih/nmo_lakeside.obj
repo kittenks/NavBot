@@ -19,8 +19,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"test_radio"
 		"candidates"	"radio1_help_button"
-		"goal"	"5.5 -645.4 64.9"
-		"radius"	"320"
+		"goal"	"-64.0 -320.0 240.1"
+		"radius"	"240"
 		"trigmodel"	"*3"
 	}
 
@@ -49,8 +49,8 @@
 		"order"	"104"
 		"kind"	"MOVETO"
 		"boundary"	"fuel_gener"
-		"goal"	"-1760.0 -1856.0 16.0"
-		"radius"	"320"
+		"goal"	"-1760.0 -1856.0 -20.0"
+		"radius"	"240"
 		"trigmodel"	"*29"
 	}
 
@@ -100,8 +100,8 @@
 		"kind"	"BURN"
 		"boundary"	"weld_computer_room"
 		"candidates"	"computer_room_padlock_blocker"
-		"goal"	"256.0 304.0 73.0"
-		"radius"	"320"
+		"goal"	"258.0 288.0 107.7"
+		"radius"	"200"
 		"tool"	"tool_welder"
 		"trigmodel"	"*48"
 	}
@@ -122,8 +122,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"find_way_into_cabin_back"
 		"candidates"	"fence_door"
-		"goal"	"88.0 1552.0 289.9"
-		"radius"	"320"
+		"goal"	"80.0 1496.0 235.3"
+		"radius"	"240"
 		"trigmodel"	"*117"
 	}
 
@@ -183,8 +183,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"use_crank_on_gate"
 		"candidates"	"obj_gate_door"
-		"goal"	"-3567.4 1042.1 416.9"
-		"radius"	"320"
+		"goal"	"-3536.0 1098.0 463.0"
+		"radius"	"240"
 		"trigmodel"	"*126"
 	}
 
@@ -204,8 +204,8 @@
 		"kind"	"BURN"
 		"boundary"	"weld_open_main_house"
 		"candidates"	"main_doors_welder_temp"
-		"goal"	"-528.0 -126.0 57.0"
-		"radius"	"320"
+		"goal"	"-516.0 -128.0 118.5"
+		"radius"	"200"
 		"tool"	"tool_welder"
 		"trigmodel"	"*130"
 	}
@@ -215,8 +215,8 @@
 		"order"	"120"
 		"kind"	"MOVETO"
 		"boundary"	"find_way_through_tunnel"
-		"goal"	"-3584.0 1760.0 288.0"
-		"radius"	"320"
+		"goal"	"-3584.0 1758.0 342.5"
+		"radius"	"240"
 		"trigmodel"	"*131"
 	}
 
@@ -236,8 +236,8 @@
 		"kind"	"BURN"
 		"boundary"	"find_way_into_cabin_short"
 		"candidates"	"fence_door"
-		"goal"	"84.0 1552.0 289.9"
-		"radius"	"320"
+		"goal"	"94.0 1530.0 228.0"
+		"radius"	"200"
 		"tool"	"tool_welder"
 		"trigmodel"	"*144"
 	}

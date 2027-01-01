@@ -16,20 +16,24 @@
 	"prime_napalm_cannisters"
 	{
 		"order"	"101"
-		"kind"	"USE"
+		"kind"	"CARRY"
 		"boundary"	"prime_napalm_cannisters"
-		"goal"	"720.0 -310.5 -71.5"
-		"radius"	"320"
+		"goal"	"-358.5 -713.7 -74.2"
+		"radius"	"240"
+		"trigmodel"	"*239,*240"
+		"candidates"	"napalm2,napalm1"
 	}
 
 	"coqd"
 	{
 		"order"	"102"
-		"kind"	"USE"
+		"kind"	"BURN"
 		"boundary"	"coqd"
 		"candidates"	"qdaa"
-		"goal"	"1505.5 -1468.6 -136.8"
-		"radius"	"320"
+		"goal"	"1517.0 -1469.0 -44.0"
+		"radius"	"200"
+		"tool"	"tool_welder"
+		"trigmodel"	"*10,*11,*12"
 	}
 
 	"laddr"
@@ -56,8 +60,8 @@
 		"order"	"105"
 		"kind"	"MOVETO"
 		"boundary"	"pumpgas"
-		"goal"	"-584.6 -2899.8 99.5"
-		"radius"	"320"
+		"goal"	"-172.5 -3415.0 153.4"
+		"radius"	"240"
 		"trigmodel"	"*508"
 	}
 
@@ -107,8 +111,8 @@
 		"kind"	"USE"
 		"boundary"	"dctld"
 		"candidates"	"wtt"
-		"goal"	"3696.0 3137.0 -91.0"
-		"radius"	"320"
+		"goal"	"3704.0 3140.0 -84.0"
+		"radius"	"200"
 		"trigmodel"	"*444"
 	}
 
@@ -166,8 +170,8 @@
 		"order"	"116"
 		"kind"	"USE"
 		"boundary"	"rsdc"
-		"goal"	"-2251.3 -2795.6 -96.4"
-		"radius"	"320"
+		"goal"	"-2244.5 -2829.5 -71.0"
+		"radius"	"200"
 		"trigmodel"	"*489"
 	}
 
@@ -197,8 +201,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"uchtog"
 		"candidates"	"mrb"
-		"goal"	"816.1 3147.0 -68.8"
-		"radius"	"320"
+		"goal"	"815.0 3149.0 -78.1"
+		"radius"	"240"
 		"trigmodel"	"*482"
 	}
 
@@ -208,8 +212,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"botl"
 		"candidates"	"cplxdor1a"
-		"goal"	"-39.3 685.3 -83.9"
-		"radius"	"320"
+		"goal"	"-27.0 706.0 -84.8"
+		"radius"	"240"
 		"trigmodel"	"*16"
 	}
 
@@ -289,8 +293,8 @@
 		"kind"	"USE"
 		"boundary"	"rccn"
 		"candidates"	"rld"
-		"goal"	"1886.5 112.8 -98.5"
-		"radius"	"320"
+		"goal"	"1892.5 118.0 -93.2"
+		"radius"	"200"
 		"trigmodel"	"*525"
 	}
 
@@ -299,8 +303,8 @@
 		"order"	"129"
 		"kind"	"USE"
 		"boundary"	"asp"
-		"goal"	"1215.9 291.3 -85.6"
-		"radius"	"320"
+		"goal"	"1253.5 289.5 -85.2"
+		"radius"	"200"
 		"trigmodel"	"*526"
 	}
 

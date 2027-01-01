@@ -135,6 +135,7 @@ def check_navmesh():
         return
     import subprocess
     checked = 0
+    goal_warnings = []
     for fn in sorted(os.listdir(navdir)):
         if not fn.endswith(".smnav"):
             continue
@@ -152,9 +153,16 @@ def check_navmesh():
                 continue
             if m.group(2) != "PASS":
                 errors.append("navmesh_check: %s FAIL" % mapname)
+            # Objective goal coverage is a proxy (see navmesh_check verdict notes);
+            # surface uncovered-goal warnings without failing the build.
+            for wl in out.splitlines():
+                if wl.startswith("GOALWARN"):
+                    goal_warnings.append(wl)
         except Exception as e:
             errors.append("navmesh_check error for %s: %s" % (mapname, e))
     print("Validated %d navmesh file(s) (NAVCHECK PASS)." % checked)
+    for wl in goal_warnings:
+        print("  " + wl)
 
 
 if __name__ == "__main__":

@@ -8,8 +8,8 @@
 		"order"	"100"
 		"kind"	"MOVETO"
 		"boundary"	"obj_enter_sewer"
-		"goal"	"-2896.0 3472.0 0.0"
-		"radius"	"320"
+		"goal"	"-2912.0 3424.0 -112.0"
+		"radius"	"240"
 		"trigmodel"	"*57"
 	}
 
@@ -66,8 +66,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"obj_sewer_get_key"
 		"candidates"	"sewerdoor_obje_2a"
-		"goal"	"-2688.0 5168.0 -240.0"
-		"radius"	"320"
+		"goal"	"-2746.5 5180.1 -228.6"
+		"radius"	"240"
 		"trigmodel"	"*254"
 	}
 
@@ -95,8 +95,8 @@
 		"order"	"109"
 		"kind"	"MOVETO"
 		"boundary"	"obj_leave_sewer"
-		"goal"	"-2240.0 6736.0 16.0"
-		"radius"	"320"
+		"goal"	"-2240.0 6656.0 -4.0"
+		"radius"	"240"
 		"trigmodel"	"*173"
 	}
 
@@ -105,8 +105,8 @@
 		"order"	"110"
 		"kind"	"MOVETO"
 		"boundary"	"obj_get_wheel"
-		"goal"	"-960.0 5744.0 -400.0"
-		"radius"	"320"
+		"goal"	"-930.0 5646.0 -373.9"
+		"radius"	"240"
 		"trigmodel"	"*79"
 	}
 
@@ -136,8 +136,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"obj_wait_for_door"
 		"candidates"	"obj_gen_start"
-		"goal"	"-1552.0 2496.0 48.0"
-		"radius"	"320"
+		"goal"	"-1904.0 2567.0 72.0"
+		"radius"	"240"
 		"trigmodel"	"*101"
 	}
 

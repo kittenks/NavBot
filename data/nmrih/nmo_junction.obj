@@ -6,11 +6,12 @@
 	"Finale_boundry"
 	{
 		"order"	"100"
-		"kind"	"ESCAPE"
+		"kind"	"CARRY"
 		"boundary"	"Finale_boundry"
-		"candidates"	"extracion_door2"
-		"goal"	"-4303.0 11660.1 -667.4"
-		"radius"	"320"
+		"candidates"	"d1,d3,d2"
+		"goal"	"-2210.0 11651.0 -624.0"
+		"radius"	"240"
+		"trigmodel"	"*3,*147,*149"
 	}
 
 	"boundary_marketfront"
@@ -59,8 +60,8 @@
 		"kind"	"BURN"
 		"boundary"	"obj_i_welder"
 		"candidates"	"neardockgate"
-		"goal"	"-2925.0 2460.0 68.0"
-		"radius"	"320"
+		"goal"	"-2886.0 2480.0 57.0"
+		"radius"	"200"
 		"tool"	"tool_welder"
 		"trigmodel"	"*178"
 	}
@@ -90,7 +91,7 @@
 		"order"	"108"
 		"kind"	"BREAK"
 		"boundary"	"boundry_office"
-		"goal"	"-387.4 2818.0 201.0"
+		"goal"	"-377.2 2770.5 210.8"
 		"radius"	"320"
 	}
 
@@ -107,9 +108,9 @@
 	"Street_door_boundry"
 	{
 		"order"	"110"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"Street_door_boundry"
-		"goal"	"-4410.4 -388.1 17.0"
+		"goal"	"-4400.0 -336.5 41.0"
 		"radius"	"320"
 	}
 

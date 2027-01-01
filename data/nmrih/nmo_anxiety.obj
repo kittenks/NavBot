@@ -18,8 +18,8 @@
 		"kind"	"BURN"
 		"boundary"	"obj7"
 		"candidates"	"garage_door"
-		"goal"	"4480.0 4368.0 9.0"
-		"radius"	"320"
+		"goal"	"4480.0 4348.0 64.0"
+		"radius"	"200"
 		"tool"	"tool_welder"
 		"trigmodel"	"*234"
 	}
@@ -40,8 +40,8 @@
 		"kind"	"BURN"
 		"boundary"	"obj1"
 		"candidates"	"weld_gate"
-		"goal"	"12296.0 -5568.0 -840.0"
-		"radius"	"320"
+		"goal"	"12276.0 -5568.0 -794.0"
+		"radius"	"200"
 		"tool"	"tool_welder"
 		"trigmodel"	"*149"
 	}
@@ -51,8 +51,8 @@
 		"order"	"2"
 		"kind"	"BURN"
 		"boundary"	"obj2"
-		"goal"	"10048.0 -6048.0 -886.8"
-		"radius"	"320"
+		"goal"	"10048.0 -6076.0 -836.0"
+		"radius"	"200"
 		"tool"	"tool_extinguisher"
 		"trigmodel"	"*252"
 	}

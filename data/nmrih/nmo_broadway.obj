@@ -19,8 +19,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"boundary_objb"
 		"candidates"	"obj_b_doorlock"
-		"goal"	"1392.0 -795.0 72.3"
-		"radius"	"320"
+		"goal"	"1410.0 -796.0 88.0"
+		"radius"	"240"
 		"trigmodel"	"*36"
 	}
 
@@ -60,8 +60,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"boundary_objd"
 		"candidates"	"rotating_truckhood"
-		"goal"	"1888.0 -1808.0 80.3"
-		"radius"	"320"
+		"goal"	"1930.0 -1871.0 105.0"
+		"radius"	"240"
 		"trigmodel"	"*39"
 	}
 
@@ -81,8 +81,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"boundary_objd1"
 		"candidates"	"obj_d_lock"
-		"goal"	"-695.0 -932.2 72.3"
-		"radius"	"320"
+		"goal"	"-680.5 -908.0 96.0"
+		"radius"	"240"
 		"trigmodel"	"*37"
 	}
 

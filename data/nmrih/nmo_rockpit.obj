@@ -18,8 +18,8 @@
 		"order"	"101"
 		"kind"	"BURN"
 		"boundary"	"obj_fire_boundary"
-		"goal"	"1808.0 -2912.0 1320.0"
-		"radius"	"320"
+		"goal"	"1852.0 -2916.0 992.0"
+		"radius"	"200"
 		"tool"	"tool_extinguisher"
 		"trigmodel"	"*153"
 	}
@@ -40,8 +40,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"obj_tunnel_boundary"
 		"candidates"	"backdoor_far"
-		"goal"	"1216.0 -3828.0 -1216.0"
-		"radius"	"320"
+		"goal"	"1152.0 -3424.0 -1256.0"
+		"radius"	"240"
 		"trigmodel"	"*17"
 	}
 
@@ -60,8 +60,8 @@
 		"order"	"105"
 		"kind"	"USE"
 		"boundary"	"obj_siren_boundary"
-		"goal"	"3209.0 -54.0 1616.0"
-		"radius"	"320"
+		"goal"	"3017.0 -74.0 954.1"
+		"radius"	"200"
 		"trigmodel"	"*151"
 	}
 
@@ -71,8 +71,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"obj_lever_boundary"
 		"candidates"	"elevator1_button2"
-		"goal"	"608.0 -928.0 -934.0"
-		"radius"	"320"
+		"goal"	"534.0 -995.0 -1098.0"
+		"radius"	"240"
 		"trigmodel"	"*119"
 	}
 
@@ -82,8 +82,8 @@
 		"kind"	"USE"
 		"boundary"	"obj_fubar_boundary"
 		"candidates"	"elevator1_button2"
-		"goal"	"608.0 -928.0 -914.0"
-		"radius"	"320"
+		"goal"	"595.0 -864.0 -1095.0"
+		"radius"	"200"
 		"trigmodel"	"*133"
 	}
 
@@ -104,8 +104,8 @@
 		"boundary"	"obj_start_boundary"
 		"trigmodel"	"*108"
 		"tool"	"tool_welder"
-		"goal"	"1849.0 2000.0 -998.0"
-		"radius"	"320"
+		"goal"	"1848.0 2001.0 -1104.5"
+		"radius"	"200"
 	}
 
 	"obj_gen_normal_boundary"
@@ -123,8 +123,8 @@
 		"order"	"111"
 		"kind"	"MOVETO"
 		"boundary"	"obj_carbattery_boundary"
-		"goal"	"1912.0 -3744.0 1114.9"
-		"radius"	"320"
+		"goal"	"1941.0 -3732.5 929.9"
+		"radius"	"240"
 		"trigmodel"	"*124"
 	}
 
@@ -134,8 +134,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"obj_shed_boundary"
 		"candidates"	"storagedoor"
-		"goal"	"3679.0 -1047.0 1120.0"
-		"radius"	"320"
+		"goal"	"3610.0 -1028.0 947.0"
+		"radius"	"240"
 		"trigmodel"	"*130"
 	}
 
@@ -174,8 +174,8 @@
 		"order"	"116"
 		"kind"	"MOVETO"
 		"boundary"	"obj_moving_boundary"
-		"goal"	"2096.0 -1056.0 -639.8"
-		"radius"	"320"
+		"goal"	"2080.0 -1004.0 -896.0"
+		"radius"	"240"
 		"trigmodel"	"*165"
 	}
 
@@ -184,8 +184,8 @@
 		"order"	"117"
 		"kind"	"MOVETO"
 		"boundary"	"obj_elec_boundary"
-		"goal"	"928.0 1600.0 -1085.0"
-		"radius"	"320"
+		"goal"	"864.0 1600.0 -898.0"
+		"radius"	"240"
 		"trigmodel"	"*121"
 	}
 
@@ -195,8 +195,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"obj_barrier_boundary"
 		"candidates"	"obj_barrier_wood"
-		"goal"	"2112.0 -2848.0 -960.0"
-		"radius"	"320"
+		"goal"	"2117.0 -2664.5 -992.0"
+		"radius"	"240"
 		"trigmodel"	"*2"
 	}
 

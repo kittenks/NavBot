@@ -19,8 +19,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"ca2"
 		"candidates"	"secretdoor"
-		"goal"	"6452.0 3726.3 1365.0"
-		"radius"	"320"
+		"goal"	"6431.5 3794.5 1298.9"
+		"radius"	"240"
 		"trigmodel"	"*34"
 	}
 
@@ -39,8 +39,8 @@
 		"order"	"4"
 		"kind"	"MOVETO"
 		"boundary"	"ca4"
-		"goal"	"5811.9 5242.4 1265.2"
-		"radius"	"320"
+		"goal"	"5773.8 5265.8 1302.6"
+		"radius"	"240"
 		"trigmodel"	"*36"
 	}
 
@@ -58,8 +58,8 @@
 		"order"	"6"
 		"kind"	"MOVETO"
 		"boundary"	"ca6"
-		"goal"	"3984.4 5332.6 1265.2"
-		"radius"	"320"
+		"goal"	"3910.4 5346.1 1313.9"
+		"radius"	"240"
 		"trigmodel"	"*35"
 	}
 
@@ -75,10 +75,11 @@
 	"Last_Objective"
 	{
 		"order"	"107"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"Last_Objective"
-		"goal"	"3492.6 4064.1 1265.9"
-		"radius"	"320"
+		"goal"	"3583.0 3608.0 1279.0"
+		"radius"	"200"
+		"trigmodel"	"*40,*44"
 	}
 
 	"Wait_for_helicopter_objective"
@@ -107,8 +108,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"cb2"
 		"candidates"	"d3"
-		"goal"	"4572.0 4689.0 1318.0"
-		"radius"	"320"
+		"goal"	"4601.5 4658.0 1339.0"
+		"radius"	"240"
 		"trigmodel"	"*100"
 	}
 
@@ -126,8 +127,8 @@
 		"order"	"4"
 		"kind"	"MOVETO"
 		"boundary"	"cb4"
-		"goal"	"5557.0 5249.0 1265.0"
-		"radius"	"320"
+		"goal"	"5540.0 5286.0 1302.5"
+		"radius"	"240"
 		"trigmodel"	"*104"
 	}
 
@@ -145,8 +146,8 @@
 		"order"	"6"
 		"kind"	"MOVETO"
 		"boundary"	"cb6"
-		"goal"	"5538.0 4081.0 1286.0"
-		"radius"	"320"
+		"goal"	"5559.5 4131.5 1298.9"
+		"radius"	"240"
 		"trigmodel"	"*105"
 	}
 
@@ -175,8 +176,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"Found_Dinamity_Boundary"
 		"candidates"	"wall_destr"
-		"goal"	"-78.0 4825.0 211.0"
-		"radius"	"320"
+		"goal"	"-62.5 4822.0 204.0"
+		"radius"	"240"
 		"trigmodel"	"*385"
 	}
 
@@ -186,8 +187,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"1obj"
 		"candidates"	"door"
-		"goal"	"-3428.0 -256.0 92.0"
-		"radius"	"320"
+		"goal"	"-3424.5 -288.0 138.5"
+		"radius"	"240"
 		"trigmodel"	"*386"
 	}
 
@@ -197,8 +198,8 @@
 		"kind"	"BURN"
 		"boundary"	"Fence_Boundary"
 		"candidates"	"fance_01_break"
-		"goal"	"-1965.8 6045.8 124.9"
-		"radius"	"320"
+		"goal"	"-1886.5 6077.0 174.5"
+		"radius"	"200"
 		"tool"	"tool_welder"
 		"trigmodel"	"*387"
 	}

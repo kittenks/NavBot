@@ -39,8 +39,8 @@
 		"kind"	"MOVETO"
 		"boundary"	"boundary_objC"
 		"candidates"	"toxteth_objc_xpolwall"
-		"goal"	"-1085.8 -3281.3 80.3"
-		"radius"	"320"
+		"goal"	"-1020.7 -3266.0 87.0"
+		"radius"	"240"
 		"trigmodel"	"*60"
 	}
 
@@ -59,8 +59,8 @@
 		"order"	"105"
 		"kind"	"MOVETO"
 		"boundary"	"boundary_objf"
-		"goal"	"-871.3 -9726.4 128.3"
-		"radius"	"320"
+		"goal"	"-817.0 -9713.0 172.0"
+		"radius"	"240"
 		"trigmodel"	"*26"
 	}
 
@@ -77,11 +77,13 @@
 	"boundary_objJ"
 	{
 		"order"	"107"
-		"kind"	"USE"
+		"kind"	"BURN"
 		"boundary"	"boundary_objJ"
 		"candidates"	"door_obja1"
-		"goal"	"-539.9 -2746.4 80.3"
-		"radius"	"320"
+		"goal"	"-676.0 -2752.0 108.0"
+		"radius"	"200"
+		"tool"	"tool_welder"
+		"trigmodel"	"*41,*42,*43"
 	}
 
 	"boundary_objI"
@@ -120,8 +122,8 @@
 		"kind"	"BURN"
 		"boundary"	"boundary_objm"
 		"candidates"	"toxteth_manhole_objK"
-		"goal"	"-1029.7 -2259.2 72.3"
-		"radius"	"320"
+		"goal"	"-1056.0 -2304.0 74.0"
+		"radius"	"200"
 		"tool"	"tool_welder"
 		"trigmodel"	"*86"
 	}
@@ -161,8 +163,8 @@
 		"order"	"115"
 		"kind"	"MOVETO"
 		"boundary"	"boundary_objz"
-		"goal"	"-894.0 -2666.0 80.0"
-		"radius"	"320"
+		"goal"	"-934.0 -2660.0 143.0"
+		"radius"	"240"
 		"trigmodel"	"*64"
 	}
 

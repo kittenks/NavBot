@@ -38,8 +38,8 @@
 		"order"	"103"
 		"kind"	"MOVETO"
 		"boundary"	"loot_water"
-		"goal"	"-71.0 3427.0 -1.0"
-		"radius"	"320"
+		"goal"	"-38.5 3461.5 34.0"
+		"radius"	"240"
 		"trigmodel"	"*233"
 	}
 
@@ -58,8 +58,8 @@
 		"order"	"105"
 		"kind"	"USE"
 		"boundary"	"disengage_security"
-		"goal"	"-3158.0 -48.0 96.0"
-		"radius"	"320"
+		"goal"	"-3183.5 -54.5 82.5"
+		"radius"	"200"
 		"trigmodel"	"*207"
 	}
 
@@ -89,7 +89,7 @@
 		"kind"	"BREAK"
 		"boundary"	"destroy_the_lock"
 		"candidates"	"lb"
-		"goal"	"-295.0 -344.0 27.0"
+		"goal"	"-296.5 -325.5 33.0"
 		"radius"	"320"
 	}
 
@@ -117,8 +117,8 @@
 		"order"	"111"
 		"kind"	"MOVETO"
 		"boundary"	"loot_food"
-		"goal"	"1248.0 1872.0 8.0"
-		"radius"	"320"
+		"goal"	"1288.0 1898.5 34.0"
+		"radius"	"240"
 		"trigmodel"	"*232"
 	}
 
@@ -137,8 +137,8 @@
 		"order"	"113"
 		"kind"	"MOVETO"
 		"boundary"	"loot_fuel"
-		"goal"	"938.0 2727.0 10.0"
-		"radius"	"320"
+		"goal"	"968.0 2726.0 37.0"
+		"radius"	"240"
 		"trigmodel"	"*264"
 	}
 
@@ -185,8 +185,8 @@
 		"order"	"118"
 		"kind"	"BURN"
 		"boundary"	"Put_out_the_fire"
-		"goal"	"264.0 3340.0 7.0"
-		"radius"	"320"
+		"goal"	"364.0 3290.0 47.0"
+		"radius"	"200"
 		"tool"	"tool_extinguisher"
 		"trigmodel"	"*268"
 	}
@@ -194,10 +194,12 @@
 	"load_the_van"
 	{
 		"order"	"119"
-		"kind"	"MOVETO"
+		"kind"	"CARRY"
 		"boundary"	"load_the_van"
-		"goal"	"-568.5 2158.0 -1.0"
-		"radius"	"320"
+		"goal"	"-556.0 2114.0 60.0"
+		"radius"	"240"
+		"trigmodel"	"*307,*308,*309"
+		"candidates"	"foodp,waterp,canp"
 	}
 
 	"break_out_through_the_window"
