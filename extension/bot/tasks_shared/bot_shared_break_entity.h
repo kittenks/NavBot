@@ -2,6 +2,7 @@
 #define __NAVBOT_BOT_SHARED_BREAK_ENTITY_TASK_H_
 
 #include <mods/basemod.h>
+#include <util/entprops.h>
 
 /**
  * @brief General purpose task for breaking entities.
@@ -21,7 +22,9 @@ public:
 
 	TaskResult<BotClass> OnTaskStart(BotClass* bot, AITask<BotClass>* pastTask) override
 	{
-		CBaseEntity* entity = m_target.Get();
+		// NMRiH handle serials break CHandle::Get() (returns null for live
+		// entities); resolve via the entry index like the rest of the pipeline.
+		CBaseEntity* entity = entprops->HandleToEntitySafe(m_target);
 
 		if (!entity)
 		{
@@ -45,7 +48,6 @@ public:
 		Vector center = UtilHelpers::getWorldSpaceCenter(entity);
 		Vector pos = trace::getground(center);
 		PathCostClass cost(bot);
-
 		if (!m_nav.ComputePathToPosition(bot, pos, cost))
 		{
 			if (bot->IsDebugging(BOTDEBUG_TASKS))
@@ -66,7 +68,9 @@ public:
 			return AITask<BotClass>::Continue();
 		}
 
-		CBaseEntity* entity = m_target.Get();
+		// NMRiH handle serials break CHandle::Get() (returns null for live
+		// entities); resolve via the entry index like the rest of the pipeline.
+		CBaseEntity* entity = entprops->HandleToEntitySafe(m_target);
 
 		if (!entity)
 		{

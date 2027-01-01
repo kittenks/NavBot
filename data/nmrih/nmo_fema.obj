@@ -155,11 +155,12 @@
 	"dvl"
 	{
 		"order"	"115"
-		"kind"	"USE"
+		"kind"	"CARRY"
 		"boundary"	"dvl"
-		"candidates"	"bodor"
-		"goal"	"186.0 -1322.0 -69.9"
-		"radius"	"320"
+		"candidates"	"crd"
+		"trigmodel"	"*316"
+		"goal"	"211.0 -1394.0 -78.0"
+		"radius"	"96"
 	}
 
 	"rsdc"
@@ -277,6 +278,7 @@
 		"kind"	"BREAK"
 		"boundary"	"break_door"
 		"candidates"	"drbrker"
+		"relay"	"drbrk2"
 		"goal"	"-1752.8 -2657.7 -84.0"
 		"radius"	"320"
 	}

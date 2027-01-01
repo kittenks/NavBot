@@ -7,6 +7,7 @@
 #include <sdkports/sdk_traces.h>
 #include <navmesh/nav_consts.h>
 #include <navmesh/nav_elevator.h>
+#include <util/entprops.h>
 
 class CNavLadder;
 class CNavArea;
@@ -733,7 +734,11 @@ protected:
 		}
 
 		bool IsBreakingObstacle() const { return m_isBreakingObstacle; }
-		CBaseEntity* GetObstacle() const { return m_obstacleEntity.Get(); }
+		// NMRiH's entity handle serials do not match CBaseHandle::Get()'s serial
+		// validation, so a plain Get() returns null for live entities (the break
+		// loop died in its first tick on fema's func_breakable door). Resolve
+		// through the entry index instead - same pattern the NPC pipeline uses.
+		CBaseEntity* GetObstacle() const { return entprops->HandleToEntitySafe(m_obstacleEntity); }
 		const Vector& GetInitialPosition() const { return m_initialPosition; }
 
 		CHandle<CBaseEntity> m_obstacleEntity;

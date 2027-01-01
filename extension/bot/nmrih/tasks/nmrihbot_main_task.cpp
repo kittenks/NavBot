@@ -2395,6 +2395,15 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 				CBaseEntity* be = nullptr;
 				if (!UtilHelpers::IndexToAThings(entity, &be, &edict))
 					continue;
+
+				// Combat-stall watchdog: a zombie this bot already deadlocked on
+				// (sensor ignore, see CNMRiHBotSensor::UpdateCombatStall) must not
+				// be re-registered here - the primary-threat override set below
+				// would re-enter the very same combat pause on the next tick and
+				// the objective chain would stay starved.
+				if (be != nullptr && bot->GetSensorInterface()->IsIgnored(be))
+					continue;
+
 				if (be && !modhelpers->IsDead(be) && edict->GetCollideable() != nullptr)
 				{
 					float dist = (bot->GetAbsOrigin() - edict->GetCollideable()->GetCollisionOrigin()).Length();

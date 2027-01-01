@@ -30,6 +30,12 @@ struct NMRiHObjectiveEntry
 	// Hand tool classname (tool_welder / tool_extinguisher) that a trigger_progress_weapon
 	// brush requires as the active weapon before its bar fills. Empty = no tool needed.
 	std::string tool;
+	// Optional logic_relay targetname re-fired after a BREAK candidate is destroyed but
+	// did NOT respawn (see CNMRiHMod::UpdateBreakRelayAssist). Workaround for the NMRiH
+	// engine bug where a point_template-respawned func_breakable loses its OnBreak output,
+	// stalling maps whose objective needs the breakable broken several times (nmo_fema
+	// break_door: drbrker -> drbrk2 -> xyxf counter max=3). Empty = no assist.
+	std::string relay;
 	NMRiHObjectiveKind kind;
 	Vector goal;             // fallback position when the boundary entity is missing
 	float radius;            // how close the bot must be to count as "at the objective"
@@ -150,6 +156,11 @@ public:
 	void UpdateObjectivePositions();
 	void ResetObjectiveChain(); // Reset for next objective phase
 
+	// Break-relay assist (NMRiHObjectiveEntry::relay): re-fires a BREAK objective's map
+	// relay after a candidate break that did not respawn the candidate. See the .cpp.
+	void UpdateBreakRelayAssist();
+	void ResetBreakRelayAssist();
+
 private:
 	NMRiHGamemodes m_gamemode;
 	bool m_roundactive;
@@ -165,6 +176,16 @@ private:
 	bool m_extractionExpired;
 	char m_objLastName[128];
 	char m_activeBoundary[128];
+
+	// Break-relay assist state (UpdateBreakRelayAssist). Tracks the BREAK objective whose
+	// candidate is being watched, the last frame's candidate presence, and the pending
+	// break that may need the map relay re-fired.
+	char m_breakAssistBoundary[128];
+	std::string m_breakAssistCandidate;
+	std::string m_breakAssistRelay;
+	bool m_breakAssistCandidateExisted;
+	float m_breakAssistLastBreak;
+	bool m_breakAssistFired;
 
 	Vector m_objectivePos;
 	bool m_hasObjectivePos;

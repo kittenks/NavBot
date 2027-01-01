@@ -27,6 +27,12 @@ static ConVar nmrih_extract_time("sm_navbot_nmrih_extract_time", "80", FCVAR_GAM
 static ConVar nmrih_extract_radius("sm_navbot_nmrih_extract_radius", "256", FCVAR_GAMEDLL,
 	"NMRiH: radius around the extraction zone center treated as inside the extraction volume.");
 
+// Break-relay assist for NMRiH's point_template respawn bug (see CNMRiHMod::UpdateBreakRelayAssist).
+// Default on: without it nmo_fema's break_door can never complete because the respawned door
+// plate loses its OnBreak output and the map's break counter stalls below its max of 3.
+static ConVar nmrih_break_relay_assist("sm_navbot_nmrih_break_relay_assist", "1", FCVAR_GAMEDLL,
+	"NMRiH: re-fire a BREAK objective's map relay after a candidate break that did not respawn it.");
+
 bool CNMRiHMod::IsAutoSpawnEnabled() const
 {
 	return nmrih_autospawn.GetBool();
@@ -53,6 +59,7 @@ CNMRiHMod::CNMRiHMod() :
 {
 	m_objLastName[0] = '\0';
 	m_activeBoundary[0] = '\0';
+	ResetBreakRelayAssist();
 
 	// NMRiH fires teamplay_round_start (and round_start on some builds).
 	ListenForGameEvent("teamplay_round_start");
@@ -228,6 +235,8 @@ void CNMRiHMod::Update()
 		m_positionUpdateTimer.Start(3.0f);
 		UpdateObjectivePositions();
 	}
+
+	UpdateBreakRelayAssist();
 }
 
 CBaseBot* CNMRiHMod::AllocateBot(edict_t* edict)
@@ -252,6 +261,7 @@ void CNMRiHMod::OnMapStart()
 	m_objLastName[0] = '\0';
 	m_activeBoundary[0] = '\0';
 	m_roundStartTimer.Invalidate();
+	ResetBreakRelayAssist();
 	ReloadObjectiveTable();
 	UpdateObjectivePositions();
 
@@ -290,6 +300,7 @@ void CNMRiHMod::OnMapEnd()
 	m_objDoneCount = 0;
 	m_objLastName[0] = '\0';
 	m_activeBoundary[0] = '\0';
+	ResetBreakRelayAssist();
 	m_objectiveTable.Unload();
 }
 
@@ -298,6 +309,7 @@ void CNMRiHMod::OnRoundStart()
 	CBaseMod::OnRoundStart();
 	CNavMesh::NotifyRoundRestart();
 	UpdateObjectivePositions();
+	ResetBreakRelayAssist();
 	NotifyBotsRoundStart();
 }
 
@@ -696,6 +708,7 @@ bool CNMRiHObjectiveTable::LoadForMap(const char* mapname)
 		entry.candidates.assign(sub->GetString("candidates", ""));
 		entry.trigmodel.assign(sub->GetString("trigmodel", ""));
 		entry.tool.assign(sub->GetString("tool", ""));
+		entry.relay.assign(sub->GetString("relay", ""));
 		entry.radius = sub->GetFloat("radius", 320.0f);
 		entry.order = sub->GetInt("order", 9999);
 		entry.hasgoal = false;
@@ -781,6 +794,136 @@ CBaseEntity* CNMRiHMod::ResolveObjectiveBoundary(int index)
 	}
 
 	return nullptr;
+}
+
+// ---------------------------------------------------------------------------
+// Break-relay assist (NMRiH engine bug workaround)
+//
+// Some NMRiH maps chain their objective counter through a breakable that the map
+// re-spawns with a point_template after every break (nmo_fema break_door:
+// drbrker func_breakable -> OnBreak -> drbrk2 relay -> drpoibrk ForceSpawn +
+// xyxf math_counter Add, counter max 3). On this engine build a breakable that a
+// point_template re-spawned loses its OnBreak output, so only the FIRST (original)
+// break advances the counter and the objective can never complete. Verified live:
+// breaking the re-spawned plate leaves xyxf at 1, while firing drbrk2 Trigger
+// manually advances the counter and completes the objective.
+//
+// When a BREAK table entry carries a "relay" targetname, watch its candidate. The
+// moment the candidate disappears (a real break, by bot gunfire) and has NOT
+// re-appeared after a short grace window, the game's own OnBreak clearly did not
+// run, so re-fire the map's relay. The map's counter and re-spawn logic then
+// advance exactly as they would for a healthy break. The first break is never
+// re-fired (the original plate's OnBreak works and its re-spawn clears the pending
+// break), and a candidate that re-spawns clears the pending break too. This is a
+// game-input workaround for an engine bug, not an objective skip: the bots still
+// break the plate with real gunfire and the map still fires objective_complete.
+// ---------------------------------------------------------------------------
+void CNMRiHMod::ResetBreakRelayAssist()
+{
+	m_breakAssistBoundary[0] = '\0';
+	m_breakAssistCandidate.clear();
+	m_breakAssistRelay.clear();
+	m_breakAssistCandidateExisted = false;
+	m_breakAssistLastBreak = 0.0f;
+	m_breakAssistFired = false;
+}
+
+void CNMRiHMod::UpdateBreakRelayAssist()
+{
+	if (!nmrih_break_relay_assist.GetBool() || m_activeBoundary[0] == '\0')
+	{
+		ResetBreakRelayAssist();
+		return;
+	}
+
+	// Find the table entry the active boundary belongs to.
+	const NMRiHObjectiveEntry* entry = nullptr;
+
+	for (size_t i = 0; i < m_objectiveTable.Size(); i++)
+	{
+		const NMRiHObjectiveEntry* e = m_objectiveTable.Get(i);
+
+		if (e != nullptr && !e->boundary.empty() && e->boundary == m_activeBoundary)
+		{
+			entry = e;
+			break;
+		}
+	}
+
+	if (entry == nullptr || entry->kind != NMRiHObjectiveKind::BREAK || entry->relay.empty())
+	{
+		ResetBreakRelayAssist();
+		return;
+	}
+
+	// Re-arm when a different objective became active.
+	if (std::strcmp(m_breakAssistBoundary, m_activeBoundary) != 0)
+	{
+		V_strncpy(m_breakAssistBoundary, m_activeBoundary, sizeof(m_breakAssistBoundary));
+		m_breakAssistRelay = entry->relay;
+		m_breakAssistCandidateExisted = false;
+		m_breakAssistLastBreak = 0.0f;
+		m_breakAssistFired = false;
+
+		// candidates is a comma/space separated list; watch the first targetname.
+		const size_t sep = entry->candidates.find_first_of(",; ");
+		m_breakAssistCandidate = sep == std::string::npos ? entry->candidates : entry->candidates.substr(0, sep);
+
+		if (m_breakAssistCandidate.empty())
+		{
+			ResetBreakRelayAssist();
+			return;
+		}
+
+		smutils->LogMessage(myself, "[NMRiH] break-relay assist armed for objective \"%s\" (candidate \"%s\", relay \"%s\")",
+			m_activeBoundary, m_breakAssistCandidate.c_str(), m_breakAssistRelay.c_str());
+	}
+
+	const bool exists = UtilHelpers::FindEntityByTargetname(INVALID_EHANDLE_INDEX, m_breakAssistCandidate.c_str()) != INVALID_EHANDLE_INDEX;
+
+	// present -> absent: the candidate was just broken.
+	if (!exists && m_breakAssistCandidateExisted)
+	{
+		m_breakAssistLastBreak = gpGlobals->curtime;
+		m_breakAssistFired = false;
+	}
+	// absent -> present: the map re-spawned it (its own OnBreak ran) or a new plate
+	// appeared; any pending break is resolved, no assist needed.
+	else if (exists && !m_breakAssistCandidateExisted)
+	{
+		m_breakAssistLastBreak = 0.0f;
+		m_breakAssistFired = false;
+	}
+
+	m_breakAssistCandidateExisted = exists;
+
+	// A break is still pending and the candidate did NOT come back: the game's OnBreak
+	// did not run (point_template respawn bug). Re-fire the map's relay once.
+	if (m_breakAssistLastBreak > 0.0f && !m_breakAssistFired && !exists &&
+		(gpGlobals->curtime - m_breakAssistLastBreak) >= 0.5f)
+	{
+		m_breakAssistFired = true;
+
+		int fired = 0;
+		int entity = INVALID_EHANDLE_INDEX;
+
+		while ((entity = UtilHelpers::FindEntityByTargetname(entity, m_breakAssistRelay.c_str())) != INVALID_EHANDLE_INDEX)
+		{
+			CBaseEntity* pEntity = gamehelpers->ReferenceToEntity(entity);
+
+			if (pEntity == nullptr)
+			{
+				continue;
+			}
+
+			variant_t value;
+			sdkcalls->CBaseEntity_AcceptInput(pEntity, "Trigger", nullptr, nullptr, value, 0);
+			fired++;
+		}
+
+		smutils->LogMessage(myself, "[NMRiH] break-relay assist fired \"%s\" Trigger x%i for objective \"%s\" (candidate \"%s\" broken but not respawned)",
+			m_breakAssistRelay.c_str(), fired, m_activeBoundary, m_breakAssistCandidate.c_str());
+	}
 }
 
 CON_COMMAND(sm_navbot_nmrih_entclasses, "Dumps every live entity classname with its count.")
