@@ -211,6 +211,13 @@ void CNMRiHMod::Update()
 		m_roundactive = true;
 		m_extractionAvailable = false;
 		m_activeObjectiveCount = 0;
+		// Same chain reset the round_start event handler performs, so a
+		// force-started round begins from a clean objective chain.
+		m_extractionComplete = false;
+		m_extractionExpired = false;
+		m_objDoneCount = 0;
+		m_objLastName[0] = '\0';
+		m_activeBoundary[0] = '\0';
 		m_roundStartTimer.Invalidate();
 		OnRoundStart();
 		META_CONPRINTF("[NMRiH] Round force-started on bot-only server\n");
@@ -234,6 +241,16 @@ void CNMRiHMod::OnMapStart()
 	DetectGameMode();
 	m_roundactive = false;
 	m_extractionAvailable = false;
+	// A bot-only server never fires round_start, so the chain state that the
+	// round_start handler resets must also be cleared here; otherwise the
+	// previous map's objective chain (done count / last name / active boundary)
+	// leaks into the new map and stalls progress detection until the first
+	// OnObjectiveBegin overwrites the active boundary.
+	m_extractionComplete = false;
+	m_extractionExpired = false;
+	m_objDoneCount = 0;
+	m_objLastName[0] = '\0';
+	m_activeBoundary[0] = '\0';
 	m_roundStartTimer.Invalidate();
 	ReloadObjectiveTable();
 	UpdateObjectivePositions();
@@ -266,6 +283,13 @@ void CNMRiHMod::OnMapEnd()
 	m_hasRallyPos = false;
 	m_hasExtractionPos = false;
 	m_activeObjectiveCount = 0;
+	// Clear the objective chain state with the map (see OnMapStart): the next
+	// map must not inherit this one's done count / last name / active boundary.
+	m_extractionComplete = false;
+	m_extractionExpired = false;
+	m_objDoneCount = 0;
+	m_objLastName[0] = '\0';
+	m_activeBoundary[0] = '\0';
 	m_objectiveTable.Unload();
 }
 
