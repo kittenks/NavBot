@@ -27,12 +27,11 @@
 	"Obj6"
 	{
 		"order"	"6"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"Obj6"
 		"candidates"	"obj6door"
-		"goal"	"458.0 -2146.0 -75.5"
-		"radius"	"240"
-		"trigmodel"	"*1"
+		"goal"	"459.3 -2195.0 -34.6"
+		"radius"	"320"
 	}
 
 	"Obj3"
@@ -48,12 +47,11 @@
 	"obj7"
 	{
 		"order"	"7"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj7"
 		"candidates"	"obj7door"
-		"goal"	"-3752.0 -439.5 -266.0"
-		"radius"	"240"
-		"trigmodel"	"*39"
+		"goal"	"-3693.7 -448.2 -275.5"
+		"radius"	"320"
 	}
 
 	"Obj9"
@@ -108,22 +106,21 @@
 	"obj7prepre"
 	{
 		"order"	"7"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"obj7prepre"
-		"candidates"	"brw1"
-		"goal"	"-776.0 -2217.5 -54.0"
+		"candidates"	"objsd"
+		"goal"	"-811.5 -2182.4 -106.8"
 		"radius"	"320"
 	}
 
 	"obj6pre"
 	{
 		"order"	"6"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj6pre"
 		"candidates"	"doorug2"
-		"goal"	"3922.0 -1511.0 -67.4"
-		"radius"	"240"
-		"trigmodel"	"*158"
+		"goal"	"3904.2 -1550.6 -115.1"
+		"radius"	"320"
 	}
 
 	"Obj5pre"

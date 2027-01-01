@@ -56,24 +56,23 @@
 	"objective06_findgas"
 	{
 		"order"	"6"
-		"kind"	"MOVETO"
+		"kind"	"CARRY"
 		"boundary"	"objective06_findgas"
 		"candidates"	"Barricade_gascan_prop"
+		"goal"	"3392.0 640.0 672.0"
+		"radius"	"320"
 		"trigmodel"	"*446"
-		"goal"	"3392.0 624.0 672.0"
-		"radius"	"240"
 	}
 
 	"objective07_burngas"
 	{
 		"order"	"7"
-		"kind"	"USE"
+		"kind"	"BURN"
 		"boundary"	"objective07_burngas"
-		"tool"	"tool_welder"
-		"trigmodel"	"*451"
 		"goal"	"3392.0 640.0 704.0"
 		"radius"	"320"
-		"candidates"	"burn_Barricade_visualFX_relay"
+		"trigmodel"	"*451"
+		"tool"	"tool_welder"
 	}
 
 	"objective08_extinguishgas"
@@ -100,24 +99,23 @@
 	"objective10_IEDalley"
 	{
 		"order"	"10"
-		"kind"	"MOVETO"
+		"kind"	"CARRY"
 		"boundary"	"objective10_IEDalley"
 		"candidates"	"IED_prop"
+		"goal"	"1808.0 608.0 672.0"
+		"radius"	"320"
 		"trigmodel"	"*450"
-		"goal"	"1848.0 576.0 696.0"
-		"radius"	"240"
 	}
 
 	"objective11_welderalley"
 	{
 		"order"	"11"
-		"kind"	"USE"
+		"kind"	"BURN"
 		"boundary"	"objective11_welderalley"
-		"tool"	"tool_welder"
-		"trigmodel"	"*442"
 		"goal"	"1808.0 608.0 704.0"
 		"radius"	"320"
-		"candidates"	"ied_alley_alt_door"
+		"trigmodel"	"*442"
+		"tool"	"tool_welder"
 	}
 
 	"Objectivemidpoint_intermediate"
@@ -133,12 +131,12 @@
 	"objective12_IEDtires"
 	{
 		"order"	"13"
-		"kind"	"MOVETO"
+		"kind"	"CARRY"
 		"boundary"	"objective12_IEDtires"
 		"candidates"	"IED_prop"
+		"goal"	"1920.0 2432.0 704.0"
+		"radius"	"320"
 		"trigmodel"	"*443"
-		"goal"	"1960.0 2464.0 696.0"
-		"radius"	"240"
 	}
 
 	"objective13_extinguishtires"
@@ -155,12 +153,11 @@
 	"objective14_detourtires"
 	{
 		"order"	"15"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"objective14_detourtires"
-		"trigmodel"	"*433"
 		"goal"	"-736.0 3072.0 704.0"
 		"radius"	"320"
-		"candidates"	"objective15_batterybarricade_beginnerrelay,objective16_truckpuzzle_beginnerrelay"
+		"trigmodel"	"*433"
 	}
 
 	"objective15_batterybarricade"
@@ -177,31 +174,31 @@
 	"objective16_truckpuzzle"
 	{
 		"order"	"17"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"objective16_truckpuzzle"
-		"trigmodel"	"*310"
-		"goal"	"640.0 1984.0 672.0"
-		"radius"	"240"
+		"goal"	"640.0 2720.0 832.0"
+		"radius"	"320"
+		"trigmodel"	"*452"
 	}
 
 	"objective16b_recrosscanal"
 	{
 		"order"	"18"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"objective16b_recrosscanal"
+		"goal"	"672.0 976.0 640.0"
+		"radius"	"320"
 		"trigmodel"	"*27"
-		"goal"	"-408.0 1128.0 664.0"
-		"radius"	"240"
 	}
 
 	"objective17_findevac"
 	{
 		"order"	"19"
-		"kind"	"MOVETO"
+		"kind"	"ESCAPE"
 		"boundary"	"objective17_findevac"
+		"goal"	"-1280.0 1152.0 672.0"
+		"radius"	"320"
 		"trigmodel"	"*27"
-		"goal"	"-408.0 1128.0 664.0"
-		"radius"	"240"
 	}
 
 	"objective18_horrifyingrealization"
@@ -209,32 +206,31 @@
 		"order"	"20"
 		"kind"	"USE"
 		"boundary"	"objective18_horrifyingrealization"
-		"trigmodel"	"*15"
 		"goal"	"-2072.0 1024.0 776.0"
 		"radius"	"320"
-		"candidates"	"Finale_objectives_relay,objective19_batteryforradio_beginnerrelay"
+		"trigmodel"	"*15"
 	}
 
 	"objective19_batteryforradio"
 	{
 		"order"	"21"
-		"kind"	"USE"
+		"kind"	"CARRY"
 		"boundary"	"objective19_batteryforradio"
-		"candidates"	"Finale_objectives_relay"
-		"trigmodel"	"*14"
+		"candidates"	"battery_prop"
 		"goal"	"-2072.0 1024.0 784.0"
 		"radius"	"320"
+		"trigmodel"	"*14"
 	}
 
 	"objective20_flarelauncher"
 	{
 		"order"	"22"
-		"kind"	"USE"
+		"kind"	"CARRY"
 		"boundary"	"objective20_flarelauncher"
-		"candidates"	"objective20_flarelauncher_sequence_relay"
-		"trigmodel"	"*20,*21"
+		"candidates"	"flarelauncher_prop"
 		"goal"	"-2020.0 1052.0 768.0"
 		"radius"	"320"
+		"trigmodel"	"*20,*21"
 	}
 
 	"objective21_burnbabehburn"
@@ -251,11 +247,10 @@
 	"objective22_burnbabehburn_ignite"
 	{
 		"order"	"24"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"objective22_burnbabehburn_ignite"
 		"goal"	"-1952.0 1104.0 800.0"
 		"radius"	"320"
-		"candidates"	"Evac_burnbabeh_finish_relay"
 	}
 
 	"objective23_holdout"

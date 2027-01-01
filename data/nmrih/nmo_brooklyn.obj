@@ -20,7 +20,6 @@
 		"boundary"	"unlock_gate"
 		"goal"	"-2935.0 -229.0 102.0"
 		"radius"	"320"
-		"candidates"	"kcd"
 	}
 
 	"escape_the_cell"
@@ -46,9 +45,9 @@
 	"make_an_exit"
 	{
 		"order"	"104"
-		"kind"	"USE"
+		"kind"	"ESCAPE"
 		"boundary"	"make_an_exit"
-		"candidates"	"wbr"
+		"candidates"	"wgls"
 		"goal"	"-1316.0 -233.0 78.0"
 		"radius"	"320"
 	}
@@ -78,8 +77,8 @@
 		"order"	"107"
 		"kind"	"USE"
 		"boundary"	"open_the_door"
-		"candidates"	"sbt"
-		"goal"	"-1151.5 -205.5 -69.0"
+		"candidates"	"sbt2"
+		"goal"	"-1154.0 -228.0 -71.0"
 		"radius"	"320"
 	}
 
@@ -115,11 +114,10 @@
 	"loot_food"
 	{
 		"order"	"111"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"loot_food"
-		"goal"	"1288.0 1898.5 34.0"
-		"radius"	"240"
-		"trigmodel"	"*232"
+		"goal"	"1248.0 1872.0 8.0"
+		"radius"	"320"
 	}
 
 	"overide_gate"
@@ -177,7 +175,6 @@
 		"boundary"	"pulll_off_the_gate"
 		"goal"	"490.0 1143.0 49.0"
 		"radius"	"320"
-		"candidates"	"gtrly"
 	}
 
 	"Put_out_the_fire"
@@ -194,12 +191,10 @@
 	"load_the_van"
 	{
 		"order"	"119"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"load_the_van"
-		"goal"	"-556.0 2114.0 60.0"
-		"radius"	"240"
-		"trigmodel"	"*307,*308,*309"
-		"candidates"	"foodp,waterp,canp"
+		"goal"	"-568.5 2158.0 -1.0"
+		"radius"	"320"
 	}
 
 	"break_out_through_the_window"

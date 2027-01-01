@@ -58,11 +58,10 @@
 	"pumpgas"
 	{
 		"order"	"105"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"pumpgas"
-		"goal"	"-172.5 -3415.0 153.4"
-		"radius"	"240"
-		"trigmodel"	"*508"
+		"goal"	"-584.6 -2899.8 99.5"
+		"radius"	"320"
 	}
 
 	"pmp22"
@@ -78,11 +77,10 @@
 	"uwtrllo"
 	{
 		"order"	"107"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"uwtrllo"
-		"goal"	"-1668.5 2348.0 -65.7"
+		"goal"	"-156.0 2128.0 -129.8"
 		"radius"	"320"
-		"candidates"	"fusebreak"
 	}
 
 	"pbmv"
@@ -92,15 +90,14 @@
 		"boundary"	"pbmv"
 		"goal"	"880.3 360.7 -93.0"
 		"radius"	"320"
-		"candidates"	"bb3r"
 	}
 
 	"ubcdrf"
 	{
 		"order"	"109"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"ubcdrf"
-		"candidates"	"tntrly"
+		"candidates"	"tb"
 		"goal"	"5005.0 -618.4 -444.5"
 		"radius"	"320"
 	}
@@ -150,7 +147,7 @@
 		"order"	"114"
 		"kind"	"USE"
 		"boundary"	"ukcacd"
-		"candidates"	"kcd"
+		"candidates"	"vaccdor"
 		"goal"	"-588.1 -43.7 -69.1"
 		"radius"	"320"
 	}
@@ -178,9 +175,9 @@
 	"ubcborf"
 	{
 		"order"	"117"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"ubcborf"
-		"candidates"	"rlp"
+		"candidates"	"pgb"
 		"goal"	"2771.6 2238.8 -137.8"
 		"radius"	"320"
 	}
@@ -198,23 +195,21 @@
 	"uchtog"
 	{
 		"order"	"119"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"uchtog"
 		"candidates"	"mrb"
-		"goal"	"815.0 3149.0 -78.1"
-		"radius"	"240"
-		"trigmodel"	"*482"
+		"goal"	"816.1 3147.0 -68.8"
+		"radius"	"320"
 	}
 
 	"botl"
 	{
 		"order"	"120"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"botl"
 		"candidates"	"cplxdor1a"
-		"goal"	"-27.0 706.0 -84.8"
-		"radius"	"240"
-		"trigmodel"	"*16"
+		"goal"	"-39.3 685.3 -83.9"
+		"radius"	"320"
 	}
 
 	"ubrr"
@@ -244,7 +239,6 @@
 		"boundary"	"ebsb"
 		"goal"	"-170.0 965.0 -106.3"
 		"radius"	"320"
-		"candidates"	"ecpxt"
 	}
 
 	"rcrr"
@@ -280,9 +274,9 @@
 	"break_door"
 	{
 		"order"	"127"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"break_door"
-		"candidates"	"brkdrrly"
+		"candidates"	"drbrker"
 		"goal"	"-1752.8 -2657.7 -84.0"
 		"radius"	"320"
 	}
@@ -301,11 +295,10 @@
 	"asp"
 	{
 		"order"	"129"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"asp"
-		"goal"	"1253.5 289.5 -85.2"
-		"radius"	"200"
-		"trigmodel"	"*526"
+		"goal"	"1215.9 291.3 -85.6"
+		"radius"	"320"
 	}
 
 }

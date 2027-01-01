@@ -16,12 +16,11 @@
 	"ca2"
 	{
 		"order"	"2"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"ca2"
 		"candidates"	"secretdoor"
-		"goal"	"6431.5 3794.5 1298.9"
-		"radius"	"240"
-		"trigmodel"	"*34"
+		"goal"	"6452.0 3726.3 1365.0"
+		"radius"	"320"
 	}
 
 	"ca3"
@@ -37,11 +36,10 @@
 	"ca4"
 	{
 		"order"	"4"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"ca4"
-		"goal"	"5773.8 5265.8 1302.6"
-		"radius"	"240"
-		"trigmodel"	"*36"
+		"goal"	"5811.9 5242.4 1265.2"
+		"radius"	"320"
 	}
 
 	"ca5"
@@ -105,12 +103,11 @@
 	"cb2"
 	{
 		"order"	"2"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"cb2"
 		"candidates"	"d3"
-		"goal"	"4601.5 4658.0 1339.0"
-		"radius"	"240"
-		"trigmodel"	"*100"
+		"goal"	"4572.0 4689.0 1318.0"
+		"radius"	"320"
 	}
 
 	"cb3"
@@ -173,35 +170,31 @@
 	"Found_Dinamity_Boundary"
 	{
 		"order"	"117"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"Found_Dinamity_Boundary"
 		"candidates"	"wall_destr"
-		"goal"	"-62.5 4822.0 204.0"
-		"radius"	"240"
-		"trigmodel"	"*385"
+		"goal"	"-78.0 4825.0 211.0"
+		"radius"	"320"
 	}
 
 	"1obj"
 	{
 		"order"	"1"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"1obj"
 		"candidates"	"door"
-		"goal"	"-3424.5 -288.0 138.5"
-		"radius"	"240"
-		"trigmodel"	"*386"
+		"goal"	"-3428.0 -256.0 92.0"
+		"radius"	"320"
 	}
 
 	"Fence_Boundary"
 	{
 		"order"	"119"
-		"kind"	"BURN"
+		"kind"	"BREAK"
 		"boundary"	"Fence_Boundary"
 		"candidates"	"fance_01_break"
-		"goal"	"-1886.5 6077.0 174.5"
-		"radius"	"200"
-		"tool"	"tool_welder"
-		"trigmodel"	"*387"
+		"goal"	"-1965.8 6045.8 124.9"
+		"radius"	"320"
 	}
 
 }

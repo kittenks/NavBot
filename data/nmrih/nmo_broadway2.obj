@@ -82,9 +82,9 @@
 	"boundary_objA"
 	{
 		"order"	"108"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"boundary_objA"
-		"candidates"	"o1w_fd1_m"
+		"candidates"	"obj_a_lock"
 		"goal"	"-842.0 676.3 64.2"
 		"radius"	"320"
 	}
@@ -92,35 +92,31 @@
 	"boundary_objI_1"
 	{
 		"order"	"1"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_objI_1"
 		"candidates"	"objid"
-		"goal"	"-1496.0 -4279.5 48.0"
-		"radius"	"240"
-		"trigmodel"	"*218"
+		"goal"	"-1490.0 -4280.0 24.2"
+		"radius"	"320"
 	}
 
 	"boundary_objG_2"
 	{
 		"order"	"2"
-		"kind"	"BURN"
+		"kind"	"USE"
 		"boundary"	"boundary_objG_2"
 		"candidates"	"o1w_fd2_m"
-		"goal"	"-767.0 -2238.0 69.5"
-		"radius"	"200"
-		"tool"	"tool_welder"
-		"trigmodel"	"*368"
+		"goal"	"-787.8 -2242.0 24.6"
+		"radius"	"320"
 	}
 
 	"boundary_objJ_1"
 	{
 		"order"	"1"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"boundary_objJ_1"
 		"candidates"	"propp_obj_d_dummy"
-		"goal"	"175.0 -3610.0 54.8"
-		"radius"	"240"
-		"trigmodel"	"*226"
+		"goal"	"145.0 -3615.0 31.1"
+		"radius"	"320"
 	}
 
 	"boundary_objH_1"
@@ -172,11 +168,10 @@
 	"boundary_objE_2"
 	{
 		"order"	"2"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_objE_2"
-		"goal"	"-2101.0 -1226.0 80.0"
-		"radius"	"240"
-		"trigmodel"	"*232"
+		"goal"	"-2098.0 -1225.0 81.0"
+		"radius"	"320"
 	}
 
 	"boundary_objD_1"
@@ -221,12 +216,11 @@
 	"boundary_objR"
 	{
 		"order"	"122"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_objR"
 		"candidates"	"o2w_fd2_m"
-		"goal"	"-3396.0 -1852.0 664.0"
-		"radius"	"240"
-		"trigmodel"	"*275"
+		"goal"	"-3525.0 -2209.0 34.0"
+		"radius"	"320"
 	}
 
 	"boundary_objP"
@@ -251,13 +245,11 @@
 	"boundary_objO"
 	{
 		"order"	"125"
-		"kind"	"BURN"
+		"kind"	"BREAK"
 		"boundary"	"boundary_objO"
 		"candidates"	"sewlock"
-		"goal"	"-4100.5 -1392.8 -119.2"
-		"radius"	"200"
-		"tool"	"tool_welder"
-		"trigmodel"	"*280"
+		"goal"	"-4123.0 -1400.0 -159.8"
+		"radius"	"320"
 	}
 
 	"boundary_objT"

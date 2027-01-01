@@ -6,12 +6,11 @@
 	"boundary_obja"
 	{
 		"order"	"100"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_obja"
 		"candidates"	"obja_door1"
-		"goal"	"-474.5 137.0 180.0"
-		"radius"	"240"
-		"trigmodel"	"*3"
+		"goal"	"-496.0 136.0 152.3"
+		"radius"	"320"
 	}
 
 	"boundary_objb"
@@ -35,13 +34,11 @@
 	"boundary_objg"
 	{
 		"order"	"103"
-		"kind"	"BURN"
+		"kind"	"BREAK"
 		"boundary"	"boundary_objg"
 		"candidates"	"obj_g_lock"
-		"goal"	"-1140.0 858.5 56.5"
-		"radius"	"200"
-		"tool"	"tool_welder"
-		"trigmodel"	"*69"
+		"goal"	"-1136.0 816.0 0.3"
+		"radius"	"320"
 	}
 
 	"boundary_objf"
@@ -91,7 +88,6 @@
 		"boundary"	"boundary_objc"
 		"goal"	"-474.0 956.0 152.3"
 		"radius"	"320"
-		"candidates"	"bookr2,bookr1"
 	}
 
 	"boundary_objd"

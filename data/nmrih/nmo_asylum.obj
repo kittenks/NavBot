@@ -15,9 +15,9 @@
 	"Objective_StandBack"
 	{
 		"order"	"101"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"Objective_StandBack"
-		"candidates"	"bombrelay2"
+		"candidates"	"Bucket_Set"
 		"goal"	"-982.0 567.0 -416.0"
 		"radius"	"320"
 	}
@@ -25,7 +25,7 @@
 	"Objective_Lobby_NoWeld"
 	{
 		"order"	"102"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"Objective_Lobby_NoWeld"
 		"goal"	"-1597.5 3946.0 -548.5"
 		"radius"	"240"
@@ -35,9 +35,9 @@
 	"Objective_Summon_Alt2"
 	{
 		"order"	"2"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"Objective_Summon_Alt2"
-		"candidates"	"BossRelay"
+		"candidates"	"Bucket_Set"
 		"goal"	"-982.0 566.0 -398.0"
 		"radius"	"320"
 	}
@@ -45,11 +45,10 @@
 	"Objective_Drop"
 	{
 		"order"	"104"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"Objective_Drop"
-		"goal"	"-885.5 3415.0 -361.0"
-		"radius"	"240"
-		"trigmodel"	"*60"
+		"goal"	"-1016.0 3408.0 -357.0"
+		"radius"	"320"
 	}
 
 	"Objective_Attic_Goto"
@@ -73,7 +72,7 @@
 	"Objective_Lobby_1"
 	{
 		"order"	"1"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"Objective_Lobby_1"
 		"goal"	"-1597.5 3946.0 -548.5"
 		"radius"	"240"
@@ -133,9 +132,8 @@
 		"order"	"113"
 		"kind"	"USE"
 		"boundary"	"Objective_Power"
-		"goal"	"-2417.0 3977.0 -559.5"
+		"goal"	"-2542.0 3946.0 -537.0"
 		"radius"	"320"
-		"candidates"	"Door_Button"
 	}
 
 	"Objective_Court"
@@ -151,12 +149,11 @@
 	"Objective_Bomb"
 	{
 		"order"	"115"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"Objective_Bomb"
 		"candidates"	"Bomb_BreakWood"
-		"goal"	"-993.0 3565.0 -546.0"
-		"radius"	"240"
-		"trigmodel"	"*261"
+		"goal"	"-990.0 3524.0 -567.0"
+		"radius"	"320"
 	}
 
 	"Objective_Key_Water"
@@ -182,9 +179,9 @@
 	"Objective_Summon_Alt1"
 	{
 		"order"	"1"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"Objective_Summon_Alt1"
-		"candidates"	"BossRelay"
+		"candidates"	"Bucket_Set"
 		"goal"	"-982.0 566.0 -455.0"
 		"radius"	"320"
 	}
@@ -192,9 +189,9 @@
 	"Objective_Summon"
 	{
 		"order"	"119"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"Objective_Summon"
-		"candidates"	"BossRelay"
+		"candidates"	"Bucket_Set"
 		"goal"	"-982.0 566.0 -479.0"
 		"radius"	"320"
 	}
@@ -202,9 +199,9 @@
 	"Objective_Defend"
 	{
 		"order"	"120"
-		"kind"	"USE"
+		"kind"	"DEFEND"
 		"boundary"	"Objective_Defend"
-		"candidates"	"bombrelay"
+		"candidates"	"Bucket_Set"
 		"goal"	"-982.0 567.0 -436.0"
 		"radius"	"320"
 	}

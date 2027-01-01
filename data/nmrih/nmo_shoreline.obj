@@ -16,12 +16,11 @@
 	"obj_RadioFindBattery_boundary"
 	{
 		"order"	"101"
-		"kind"	"MOVETO"
+		"kind"	"CARRY"
 		"boundary"	"obj_RadioFindBattery_boundary"
 		"candidates"	"obj_RadioFindBattery_item"
-		"goal"	"-1476.0 1636.0 324.0"
-		"radius"	"240"
-		"trigmodel"	"*198"
+		"goal"	"-1416.0 1624.0 400.0"
+		"radius"	"320"
 	}
 
 	"obj_CellarToCourtyard_boundary"
@@ -37,12 +36,11 @@
 	"obj_WatersideExplosive_boundary"
 	{
 		"order"	"103"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"obj_WatersideExplosive_boundary"
 		"candidates"	"obj_StartBreakPlanks_breakable"
-		"goal"	"-1394.0 240.0 136.0"
-		"radius"	"240"
-		"trigmodel"	"*102"
+		"goal"	"-1376.0 240.0 272.0"
+		"radius"	"320"
 	}
 
 	"obj_UnlockBasementExit_boundary"
@@ -68,34 +66,31 @@
 	"obj_CellarToMainyard_boundary"
 	{
 		"order"	"106"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"obj_CellarToMainyard_boundary"
 		"candidates"	"obj_StartUnlockCellar_padlock"
-		"goal"	"-2400.0 1112.0 112.0"
-		"radius"	"240"
-		"trigmodel"	"*172"
+		"goal"	"-2400.0 920.0 0.0"
+		"radius"	"320"
 	}
 
 	"obj_Flare_boundary"
 	{
 		"order"	"107"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"obj_Flare_boundary"
 		"candidates"	"obj_Flare_item_physbox"
-		"goal"	"-44.0 -187.0 320.0"
-		"radius"	"200"
-		"trigmodel"	"*8"
+		"goal"	"-176.0 -88.0 488.0"
+		"radius"	"320"
 	}
 
 	"obj_CellarToCabin(Elec)_boundary"
 	{
 		"order"	"108"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_CellarToCabin(Elec)_boundary"
 		"candidates"	"wrld_cellar_MetalDoor"
-		"goal"	"-1452.0 592.0 2.0"
-		"radius"	"240"
-		"trigmodel"	"*27"
+		"goal"	"-1376.0 584.0 16.0"
+		"radius"	"320"
 	}
 
 	"obj_DisableElec_boundary"
@@ -122,43 +117,39 @@
 	"obj_WatersideToCabin(Door)_boundary"
 	{
 		"order"	"111"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_WatersideToCabin(Door)_boundary"
-		"goal"	"8.0 652.0 336.0"
-		"radius"	"240"
-		"trigmodel"	"*70"
+		"goal"	"212.0 640.0 324.0"
+		"radius"	"320"
 	}
 
 	"obj_VanBattery_boundary"
 	{
 		"order"	"112"
-		"kind"	"MOVETO"
+		"kind"	"CARRY"
 		"boundary"	"obj_VanBattery_boundary"
 		"candidates"	"wrld_swatvan_helper"
-		"goal"	"-2165.1 2084.9 117.5"
-		"radius"	"240"
-		"trigmodel"	"*329"
+		"goal"	"-2239.0 2164.0 210.0"
+		"radius"	"320"
 	}
 
 	"obj_StartUnlockCellar_boundary"
 	{
 		"order"	"0"
-		"kind"	"BURN"
+		"kind"	"USE"
 		"boundary"	"obj_StartUnlockCellar_boundary"
 		"candidates"	"wrld_CellarDoor_helper"
-		"goal"	"-2400.0 1104.0 90.0"
-		"radius"	"200"
-		"tool"	"tool_welder"
-		"trigmodel"	"*21"
+		"goal"	"-2400.0 1088.0 136.0"
+		"radius"	"320"
 	}
 
 	"obj_CallExtraction_boundary"
 	{
 		"order"	"114"
-		"kind"	"USE"
+		"kind"	"ESCAPE"
 		"boundary"	"obj_CallExtraction_boundary"
-		"candidates"	"obj_CallExtraction_button"
-		"goal"	"-1428.0 1623.5 318.3"
+		"candidates"	"obj_RadioFindBattery_item"
+		"goal"	"-1416.0 1624.0 416.0"
 		"radius"	"320"
 	}
 
@@ -206,29 +197,27 @@
 	"obj_CellarToCabin_boundary"
 	{
 		"order"	"119"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_CellarToCabin_boundary"
 		"candidates"	"wrld_cellar_MetalDoor"
-		"goal"	"-1452.0 592.0 2.0"
-		"radius"	"240"
-		"trigmodel"	"*27"
+		"goal"	"-1376.0 600.0 16.0"
+		"radius"	"320"
 	}
 
 	"obj_DestroyGarageDoor_boundary"
 	{
 		"order"	"120"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"obj_DestroyGarageDoor_boundary"
 		"candidates"	"wrld_OpenableRollup"
-		"goal"	"-1032.0 1500.0 80.0"
-		"radius"	"240"
-		"trigmodel"	"*10"
+		"goal"	"-1032.0 1592.0 136.0"
+		"radius"	"320"
 	}
 
 	"obj_GarageToCabin_boundary"
 	{
 		"order"	"121"
-		"kind"	"USE"
+		"kind"	"CARRY"
 		"boundary"	"obj_GarageToCabin_boundary"
 		"candidates"	"wrld_cabin_MetalDoor1"
 		"goal"	"-792.0 512.0 304.0"
@@ -248,23 +237,21 @@
 	"obj_StartBreakPlanks_boundary"
 	{
 		"order"	"0"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"obj_StartBreakPlanks_boundary"
 		"candidates"	"obj_StartBreakPlanks_breakable"
-		"goal"	"-1432.0 248.0 176.0"
-		"radius"	"240"
-		"trigmodel"	"*99"
+		"goal"	"-1232.0 240.0 352.0"
+		"radius"	"320"
 	}
 
 	"obj_CellarToCabin(Alt)_boundary"
 	{
 		"order"	"124"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_CellarToCabin(Alt)_boundary"
 		"candidates"	"wrld_cellar_MetalDoor"
-		"goal"	"-1452.0 592.0 2.0"
-		"radius"	"240"
-		"trigmodel"	"*27"
+		"goal"	"-1376.0 600.0 64.0"
+		"radius"	"320"
 	}
 
 }

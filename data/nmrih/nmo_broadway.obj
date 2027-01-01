@@ -16,12 +16,11 @@
 	"boundary_objb"
 	{
 		"order"	"101"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_objb"
 		"candidates"	"obj_b_doorlock"
-		"goal"	"1410.0 -796.0 88.0"
-		"radius"	"240"
-		"trigmodel"	"*36"
+		"goal"	"1392.0 -795.0 72.3"
+		"radius"	"320"
 	}
 
 	"boundary_objA"
@@ -37,9 +36,9 @@
 	"boundary_objg"
 	{
 		"order"	"103"
-		"kind"	"USE"
+		"kind"	"BREAK"
 		"boundary"	"boundary_objg"
-		"candidates"	"rotating_objg"
+		"candidates"	"obj_g_lock"
 		"goal"	"-560.0 -168.0 72.3"
 		"radius"	"320"
 	}
@@ -49,20 +48,19 @@
 		"order"	"104"
 		"kind"	"USE"
 		"boundary"	"boundary_objh"
-		"candidates"	"obj_h_laptopbutton"
-		"goal"	"-1447.5 469.5 314.0"
+		"candidates"	"obj_h_door"
+		"goal"	"-1375.6 369.8 277.0"
 		"radius"	"320"
 	}
 
 	"boundary_objd"
 	{
 		"order"	"105"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_objd"
 		"candidates"	"rotating_truckhood"
-		"goal"	"1930.0 -1871.0 105.0"
-		"radius"	"240"
-		"trigmodel"	"*39"
+		"goal"	"1888.0 -1808.0 80.3"
+		"radius"	"320"
 	}
 
 	"boundary_objb_1"
@@ -78,12 +76,11 @@
 	"boundary_objd1"
 	{
 		"order"	"1"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"boundary_objd1"
 		"candidates"	"obj_d_lock"
-		"goal"	"-680.5 -908.0 96.0"
-		"radius"	"240"
-		"trigmodel"	"*37"
+		"goal"	"-695.0 -932.2 72.3"
+		"radius"	"320"
 	}
 
 	"obj_i_welder"

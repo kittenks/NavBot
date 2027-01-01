@@ -16,20 +16,19 @@
 	"sewer_way_boundary"
 	{
 		"order"	"101"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"sewer_way_boundary"
-		"goal"	"-1268.0 -1202.0 56.0"
-		"radius"	"240"
-		"trigmodel"	"*61"
+		"goal"	"-1248.0 -1184.0 64.0"
+		"radius"	"320"
 	}
 
 	"finale_boundary"
 	{
 		"order"	"102"
-		"kind"	"USE"
+		"kind"	"ESCAPE"
 		"boundary"	"finale_boundary"
 		"candidates"	"obj_finale_radio"
-		"goal"	"-956.0 2965.0 40.0"
+		"goal"	"-956.0 2986.0 72.0"
 		"radius"	"320"
 	}
 
@@ -58,8 +57,8 @@
 		"order"	"105"
 		"kind"	"USE"
 		"boundary"	"gate_scavenge_boundary"
-		"candidates"	"obj_scavenge_gate_release"
-		"goal"	"-1030.5 -4248.0 56.0"
+		"candidates"	"obj_scavenge_gen_start"
+		"goal"	"-1152.0 -4480.0 96.0"
 		"radius"	"320"
 	}
 

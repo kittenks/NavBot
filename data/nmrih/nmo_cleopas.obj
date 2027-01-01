@@ -6,22 +6,20 @@
 	"boundary_obja"
 	{
 		"order"	"100"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_obja"
 		"candidates"	"fan_blade1"
-		"goal"	"-406.0 2498.0 72.0"
-		"radius"	"240"
-		"trigmodel"	"*221"
+		"goal"	"-864.0 1180.0 136.0"
+		"radius"	"320"
 	}
 
 	"boundary_objd"
 	{
 		"order"	"101"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"boundary_objd"
-		"goal"	"-1720.0 2955.0 54.0"
-		"radius"	"240"
-		"trigmodel"	"*166"
+		"goal"	"-1721.1 3012.2 2.2"
+		"radius"	"320"
 	}
 
 	"boundary_objg"
@@ -67,7 +65,7 @@
 		"order"	"106"
 		"kind"	"USE"
 		"boundary"	"boundary_objf"
-		"candidates"	"rotating_objf"
+		"candidates"	"cleo_sidealley1"
 		"goal"	"-632.2 3399.7 55.4"
 		"radius"	"320"
 	}
@@ -75,12 +73,11 @@
 	"boundary_obje"
 	{
 		"order"	"107"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_obje"
 		"candidates"	"rotating_objf"
-		"goal"	"-962.0 3444.0 35.2"
-		"radius"	"240"
-		"trigmodel"	"*176,*212"
+		"goal"	"-974.0 3426.0 16.2"
+		"radius"	"320"
 	}
 
 	"boundary_objz"
@@ -97,23 +94,21 @@
 	"boundary_objc"
 	{
 		"order"	"109"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_objc"
 		"candidates"	"fan_blade1"
-		"goal"	"-1011.0 1282.0 50.8"
-		"radius"	"240"
-		"trigmodel"	"*220"
+		"goal"	"-836.0 1180.0 136.0"
+		"radius"	"320"
 	}
 
 	"boundary_objb"
 	{
 		"order"	"110"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"boundary_objb"
 		"candidates"	"fan_blade1"
-		"goal"	"163.0 1203.0 70.8"
-		"radius"	"240"
-		"trigmodel"	"*219"
+		"goal"	"-850.0 1180.0 136.0"
+		"radius"	"320"
 	}
 
 	"boundary_objl"

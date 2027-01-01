@@ -6,12 +6,11 @@
 	"Finale_boundry"
 	{
 		"order"	"100"
-		"kind"	"CARRY"
+		"kind"	"ESCAPE"
 		"boundary"	"Finale_boundry"
-		"candidates"	"d1,d3,d2"
-		"goal"	"-2210.0 11651.0 -624.0"
-		"radius"	"240"
-		"trigmodel"	"*3,*147,*149"
+		"candidates"	"extracion_door2"
+		"goal"	"-4303.0 11660.1 -667.4"
+		"radius"	"320"
 	}
 
 	"boundary_marketfront"
@@ -57,13 +56,11 @@
 	"obj_i_welder"
 	{
 		"order"	"105"
-		"kind"	"BURN"
+		"kind"	"CARRY"
 		"boundary"	"obj_i_welder"
 		"candidates"	"neardockgate"
-		"goal"	"-2886.0 2480.0 57.0"
-		"radius"	"200"
-		"tool"	"tool_welder"
-		"trigmodel"	"*178"
+		"goal"	"-2925.0 2460.0 68.0"
+		"radius"	"320"
 	}
 
 	"boundary_pshop_fence"
@@ -81,7 +78,7 @@
 		"order"	"107"
 		"kind"	"USE"
 		"boundary"	"boundary_pshop_door"
-		"candidates"	"keypad_controller"
+		"candidates"	"pshop_fence_lock"
 		"goal"	"-1705.5 2302.1 15.3"
 		"radius"	"320"
 	}
@@ -108,9 +105,9 @@
 	"Street_door_boundry"
 	{
 		"order"	"110"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"Street_door_boundry"
-		"goal"	"-4400.0 -336.5 41.0"
+		"goal"	"-4410.4 -388.1 17.0"
 		"radius"	"320"
 	}
 

@@ -37,12 +37,11 @@
 	"obj_tunnel_boundary"
 	{
 		"order"	"103"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_tunnel_boundary"
 		"candidates"	"backdoor_far"
-		"goal"	"1152.0 -3424.0 -1256.0"
-		"radius"	"240"
-		"trigmodel"	"*17"
+		"goal"	"1216.0 -3828.0 -1216.0"
+		"radius"	"320"
 	}
 
 	"obj_panel_boundary"
@@ -58,22 +57,20 @@
 	"obj_siren_boundary"
 	{
 		"order"	"105"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"obj_siren_boundary"
-		"goal"	"3017.0 -74.0 954.1"
-		"radius"	"200"
-		"trigmodel"	"*151"
+		"goal"	"3209.0 -54.0 1616.0"
+		"radius"	"320"
 	}
 
 	"obj_lever_boundary"
 	{
 		"order"	"106"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_lever_boundary"
 		"candidates"	"elevator1_button2"
-		"goal"	"534.0 -995.0 -1098.0"
-		"radius"	"240"
-		"trigmodel"	"*119"
+		"goal"	"608.0 -928.0 -934.0"
+		"radius"	"320"
 	}
 
 	"obj_fubar_boundary"
@@ -90,9 +87,9 @@
 	"obj_van_boundary"
 	{
 		"order"	"108"
-		"kind"	"USE"
+		"kind"	"ESCAPE"
 		"boundary"	"obj_van_boundary"
-		"candidates"	"obj_carbattery_relay2"
+		"candidates"	"extract1_zone"
 		"goal"	"4590.0 -4981.8 1184.0"
 		"radius"	"320"
 	}
@@ -100,12 +97,12 @@
 	"obj_start_boundary"
 	{
 		"order"	"0"
-		"kind"	"BURN"
+		"kind"	"USE"
 		"boundary"	"obj_start_boundary"
+		"goal"	"1849.0 2000.0 -998.0"
+		"radius"	"320"
 		"trigmodel"	"*108"
 		"tool"	"tool_welder"
-		"goal"	"1848.0 2001.0 -1104.5"
-		"radius"	"200"
 	}
 
 	"obj_gen_normal_boundary"
@@ -131,32 +128,29 @@
 	"obj_shed_boundary"
 	{
 		"order"	"112"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_shed_boundary"
 		"candidates"	"storagedoor"
-		"goal"	"3610.0 -1028.0 947.0"
-		"radius"	"240"
-		"trigmodel"	"*130"
+		"goal"	"3679.0 -1047.0 1120.0"
+		"radius"	"320"
 	}
 
 	"obj_survive_boundary"
 	{
 		"order"	"113"
-		"kind"	"USE"
+		"kind"	"DEFEND"
 		"boundary"	"obj_survive_boundary"
 		"goal"	"3209.0 -54.0 1632.0"
 		"radius"	"320"
-		"candidates"	"obj_siren_timer_beginattack"
 	}
 
 	"obj_heli_boundary"
 	{
 		"order"	"114"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"obj_heli_boundary"
 		"goal"	"3192.0 -568.0 2360.0"
 		"radius"	"320"
-		"candidates"	"extract2_relay"
 	}
 
 	"obj_esc_boundary"
@@ -192,12 +186,11 @@
 	"obj_barrier_boundary"
 	{
 		"order"	"118"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"obj_barrier_boundary"
 		"candidates"	"obj_barrier_wood"
-		"goal"	"2117.0 -2664.5 -992.0"
-		"radius"	"240"
-		"trigmodel"	"*2"
+		"goal"	"2112.0 -2848.0 -960.0"
+		"radius"	"320"
 	}
 
 }
