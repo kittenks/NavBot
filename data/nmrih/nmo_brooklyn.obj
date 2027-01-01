@@ -6,10 +6,11 @@
 	"push_the_cart_and_meet_mickey"
 	{
 		"order"	"100"
-		"kind"	"CARRY"
+		"kind"	"USE"
 		"boundary"	"push_the_cart_and_meet_mickey"
 		"goal"	"-410.0 2665.0 7.0"
 		"radius"	"320"
+		"candidates"	"convertrelay"
 	}
 
 	"unlock_gate"
@@ -19,6 +20,7 @@
 		"boundary"	"unlock_gate"
 		"goal"	"-2935.0 -229.0 102.0"
 		"radius"	"320"
+		"candidates"	"kcd"
 	}
 
 	"escape_the_cell"
@@ -38,14 +40,15 @@
 		"boundary"	"loot_water"
 		"goal"	"-71.0 3427.0 -1.0"
 		"radius"	"320"
+		"trigmodel"	"*233"
 	}
 
 	"make_an_exit"
 	{
 		"order"	"104"
-		"kind"	"ESCAPE"
+		"kind"	"USE"
 		"boundary"	"make_an_exit"
-		"candidates"	"wgls"
+		"candidates"	"wbr"
 		"goal"	"-1316.0 -233.0 78.0"
 		"radius"	"320"
 	}
@@ -53,10 +56,11 @@
 	"disengage_security"
 	{
 		"order"	"105"
-		"kind"	"CARRY"
+		"kind"	"USE"
 		"boundary"	"disengage_security"
 		"goal"	"-3158.0 -48.0 96.0"
 		"radius"	"320"
+		"trigmodel"	"*207"
 	}
 
 	"power_pipes"
@@ -74,8 +78,8 @@
 		"order"	"107"
 		"kind"	"USE"
 		"boundary"	"open_the_door"
-		"candidates"	"sbt2"
-		"goal"	"-1154.0 -228.0 -71.0"
+		"candidates"	"sbt"
+		"goal"	"-1151.5 -205.5 -69.0"
 		"radius"	"320"
 	}
 
@@ -111,10 +115,11 @@
 	"loot_food"
 	{
 		"order"	"111"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"loot_food"
 		"goal"	"1248.0 1872.0 8.0"
 		"radius"	"320"
+		"trigmodel"	"*232"
 	}
 
 	"overide_gate"
@@ -130,10 +135,11 @@
 	"loot_fuel"
 	{
 		"order"	"113"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"loot_fuel"
 		"goal"	"938.0 2727.0 10.0"
 		"radius"	"320"
+		"trigmodel"	"*264"
 	}
 
 	"push_the_cart_further"
@@ -171,6 +177,7 @@
 		"boundary"	"pulll_off_the_gate"
 		"goal"	"490.0 1143.0 49.0"
 		"radius"	"320"
+		"candidates"	"gtrly"
 	}
 
 	"Put_out_the_fire"
@@ -180,6 +187,8 @@
 		"boundary"	"Put_out_the_fire"
 		"goal"	"264.0 3340.0 7.0"
 		"radius"	"320"
+		"tool"	"tool_extinguisher"
+		"trigmodel"	"*268"
 	}
 
 	"load_the_van"

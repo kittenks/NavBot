@@ -53,10 +53,11 @@
 	"boundary_objB_3"
 	{
 		"order"	"3"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"boundary_objB_3"
 		"goal"	"-2427.0 -708.0 24.6"
 		"radius"	"320"
+		"trigmodel"	"*213"
 	}
 
 	"boundary_objB_2"
@@ -81,9 +82,9 @@
 	"boundary_objA"
 	{
 		"order"	"108"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"boundary_objA"
-		"candidates"	"obj_a_lock"
+		"candidates"	"o1w_fd1_m"
 		"goal"	"-842.0 676.3 64.2"
 		"radius"	"320"
 	}
@@ -91,31 +92,35 @@
 	"boundary_objI_1"
 	{
 		"order"	"1"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"boundary_objI_1"
 		"candidates"	"objid"
 		"goal"	"-1490.0 -4280.0 24.2"
 		"radius"	"320"
+		"trigmodel"	"*218"
 	}
 
 	"boundary_objG_2"
 	{
 		"order"	"2"
-		"kind"	"USE"
+		"kind"	"BURN"
 		"boundary"	"boundary_objG_2"
 		"candidates"	"o1w_fd2_m"
 		"goal"	"-787.8 -2242.0 24.6"
 		"radius"	"320"
+		"tool"	"tool_welder"
+		"trigmodel"	"*368"
 	}
 
 	"boundary_objJ_1"
 	{
 		"order"	"1"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"boundary_objJ_1"
 		"candidates"	"propp_obj_d_dummy"
 		"goal"	"145.0 -3615.0 31.1"
 		"radius"	"320"
+		"trigmodel"	"*226"
 	}
 
 	"boundary_objH_1"
@@ -167,10 +172,11 @@
 	"boundary_objE_2"
 	{
 		"order"	"2"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"boundary_objE_2"
 		"goal"	"-2098.0 -1225.0 81.0"
 		"radius"	"320"
+		"trigmodel"	"*232"
 	}
 
 	"boundary_objD_1"
@@ -199,6 +205,7 @@
 		"boundary"	"boundary_objm2"
 		"goal"	"-3103.0 -1157.0 29.0"
 		"radius"	"320"
+		"trigmodel"	"*279"
 	}
 
 	"boundary_objm"
@@ -207,18 +214,19 @@
 		"kind"	"USE"
 		"boundary"	"boundary_objm"
 		"candidates"	"ext_trig"
-		"goal"	"-2177.8 -4291.5 24.2"
+		"goal"	"-2204.0 -4318.0 74.0"
 		"radius"	"320"
 	}
 
 	"boundary_objR"
 	{
 		"order"	"122"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"boundary_objR"
 		"candidates"	"o2w_fd2_m"
 		"goal"	"-3525.0 -2209.0 34.0"
 		"radius"	"320"
+		"trigmodel"	"*275"
 	}
 
 	"boundary_objP"
@@ -227,7 +235,7 @@
 		"kind"	"USE"
 		"boundary"	"boundary_objP"
 		"candidates"	"tanktrig"
-		"goal"	"-2770.8 -2002.1 144.2"
+		"goal"	"-2777.5 -2002.0 133.5"
 		"radius"	"320"
 	}
 
@@ -243,11 +251,13 @@
 	"boundary_objO"
 	{
 		"order"	"125"
-		"kind"	"BREAK"
+		"kind"	"BURN"
 		"boundary"	"boundary_objO"
 		"candidates"	"sewlock"
 		"goal"	"-4123.0 -1400.0 -159.8"
 		"radius"	"320"
+		"tool"	"tool_welder"
+		"trigmodel"	"*280"
 	}
 
 	"boundary_objT"

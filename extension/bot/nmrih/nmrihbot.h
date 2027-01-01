@@ -50,6 +50,10 @@ public:
 	// The game validates the held tool and runs its own progress timer.
 	bool ForcePlayerWeld(CBaseEntity* trig, CBaseEntity* weapon = nullptr);
 	CBaseEntity* FindNearestUseEntity(float maxrange) const;
+	// Nearest door / button / gate within flat range and generous vertical tolerance.
+	// Separate from FindNearestUseEntity so loose ground pickups (walkie-talkies,
+	// shovels) never mask the closed door that blocks the nav path to the objective.
+	CBaseEntity* FindNearestDoorEntity(float maxrange = 280.0f) const;
 	// Tool-gated objective weapons: activates the named hand tool (tool_welder,
 	// tool_extinguisher) when it already sits in the inventory and reports whether
 	// it is now the active weapon. trigger_progress_weapon brushes only fill while

@@ -19,7 +19,7 @@
 		"kind"	"BREAK"
 		"boundary"	"boundary_marketfront"
 		"candidates"	"market_glass"
-		"goal"	"-3122.8 270.2 8.3"
+		"goal"	"-3120.0 321.5 64.0"
 		"radius"	"320"
 	}
 
@@ -29,7 +29,7 @@
 		"kind"	"USE"
 		"boundary"	"market_alarm_boundry"
 		"candidates"	"market_alarm_button"
-		"goal"	"-3362.3 1193.5 76.0"
+		"goal"	"-3361.0 1195.0 69.2"
 		"radius"	"320"
 	}
 
@@ -56,11 +56,13 @@
 	"obj_i_welder"
 	{
 		"order"	"105"
-		"kind"	"CARRY"
+		"kind"	"BURN"
 		"boundary"	"obj_i_welder"
 		"candidates"	"neardockgate"
 		"goal"	"-2925.0 2460.0 68.0"
 		"radius"	"320"
+		"tool"	"tool_welder"
+		"trigmodel"	"*178"
 	}
 
 	"boundary_pshop_fence"
@@ -78,7 +80,7 @@
 		"order"	"107"
 		"kind"	"USE"
 		"boundary"	"boundary_pshop_door"
-		"candidates"	"pshop_fence_lock"
+		"candidates"	"keypad_controller"
 		"goal"	"-1705.5 2302.1 15.3"
 		"radius"	"320"
 	}

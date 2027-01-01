@@ -9,7 +9,7 @@
 		"kind"	"USE"
 		"boundary"	"obj_radio_boundary"
 		"candidates"	"obj_radio_trigger"
-		"goal"	"469.3 -2677.0 1195.9"
+		"goal"	"474.0 -2697.0 1191.7"
 		"radius"	"320"
 	}
 
@@ -20,6 +20,8 @@
 		"boundary"	"obj_fire_boundary"
 		"goal"	"1808.0 -2912.0 1320.0"
 		"radius"	"320"
+		"tool"	"tool_extinguisher"
+		"trigmodel"	"*153"
 	}
 
 	"obj_gen_underground_boundary"
@@ -28,18 +30,19 @@
 		"kind"	"USE"
 		"boundary"	"obj_gen_underground_boundary"
 		"candidates"	"generator_button"
-		"goal"	"1173.0 -2356.0 -1040.0"
+		"goal"	"1179.0 -2356.0 -1107.5"
 		"radius"	"320"
 	}
 
 	"obj_tunnel_boundary"
 	{
 		"order"	"103"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"obj_tunnel_boundary"
 		"candidates"	"backdoor_far"
 		"goal"	"1216.0 -3828.0 -1216.0"
 		"radius"	"320"
+		"trigmodel"	"*17"
 	}
 
 	"obj_panel_boundary"
@@ -48,27 +51,29 @@
 		"kind"	"USE"
 		"boundary"	"obj_panel_boundary"
 		"candidates"	"panel_button"
-		"goal"	"497.0 378.0 -953.0"
+		"goal"	"496.0 378.0 -990.0"
 		"radius"	"320"
 	}
 
 	"obj_siren_boundary"
 	{
 		"order"	"105"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_siren_boundary"
 		"goal"	"3209.0 -54.0 1616.0"
 		"radius"	"320"
+		"trigmodel"	"*151"
 	}
 
 	"obj_lever_boundary"
 	{
 		"order"	"106"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"obj_lever_boundary"
 		"candidates"	"elevator1_button2"
 		"goal"	"608.0 -928.0 -934.0"
 		"radius"	"320"
+		"trigmodel"	"*119"
 	}
 
 	"obj_fubar_boundary"
@@ -79,14 +84,15 @@
 		"candidates"	"elevator1_button2"
 		"goal"	"608.0 -928.0 -914.0"
 		"radius"	"320"
+		"trigmodel"	"*133"
 	}
 
 	"obj_van_boundary"
 	{
 		"order"	"108"
-		"kind"	"ESCAPE"
+		"kind"	"USE"
 		"boundary"	"obj_van_boundary"
-		"candidates"	"extract1_zone"
+		"candidates"	"obj_carbattery_relay2"
 		"goal"	"4590.0 -4981.8 1184.0"
 		"radius"	"320"
 	}
@@ -94,9 +100,10 @@
 	"obj_start_boundary"
 	{
 		"order"	"0"
-		"kind"	"BREAK"
+		"kind"	"BURN"
 		"boundary"	"obj_start_boundary"
-		"candidates"	"fence_gateA_padlock"
+		"trigmodel"	"*108"
+		"tool"	"tool_welder"
 		"goal"	"1849.0 2000.0 -998.0"
 		"radius"	"320"
 	}
@@ -107,45 +114,49 @@
 		"kind"	"USE"
 		"boundary"	"obj_gen_normal_boundary"
 		"candidates"	"generator_button"
-		"goal"	"1173.0 -2356.0 -1056.0"
+		"goal"	"1179.0 -2356.0 -1107.5"
 		"radius"	"320"
 	}
 
 	"obj_carbattery_boundary"
 	{
 		"order"	"111"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"obj_carbattery_boundary"
 		"goal"	"1912.0 -3744.0 1114.9"
 		"radius"	"320"
+		"trigmodel"	"*124"
 	}
 
 	"obj_shed_boundary"
 	{
 		"order"	"112"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"obj_shed_boundary"
 		"candidates"	"storagedoor"
 		"goal"	"3679.0 -1047.0 1120.0"
 		"radius"	"320"
+		"trigmodel"	"*130"
 	}
 
 	"obj_survive_boundary"
 	{
 		"order"	"113"
-		"kind"	"DEFEND"
+		"kind"	"USE"
 		"boundary"	"obj_survive_boundary"
 		"goal"	"3209.0 -54.0 1632.0"
 		"radius"	"320"
+		"candidates"	"obj_siren_timer_beginattack"
 	}
 
 	"obj_heli_boundary"
 	{
 		"order"	"114"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"obj_heli_boundary"
 		"goal"	"3192.0 -568.0 2360.0"
 		"radius"	"320"
+		"candidates"	"extract2_relay"
 	}
 
 	"obj_esc_boundary"
@@ -165,6 +176,7 @@
 		"boundary"	"obj_moving_boundary"
 		"goal"	"2096.0 -1056.0 -639.8"
 		"radius"	"320"
+		"trigmodel"	"*165"
 	}
 
 	"obj_elec_boundary"
@@ -174,16 +186,18 @@
 		"boundary"	"obj_elec_boundary"
 		"goal"	"928.0 1600.0 -1085.0"
 		"radius"	"320"
+		"trigmodel"	"*121"
 	}
 
 	"obj_barrier_boundary"
 	{
 		"order"	"118"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"obj_barrier_boundary"
 		"candidates"	"obj_barrier_wood"
 		"goal"	"2112.0 -2848.0 -960.0"
 		"radius"	"320"
+		"trigmodel"	"*2"
 	}
 
 }

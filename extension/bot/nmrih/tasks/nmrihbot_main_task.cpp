@@ -1059,7 +1059,14 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 	// Followers hold a ring point around the objective; only the leader walks the exact
 	// spot. A carry objective is solo work as well: its followers ring up around the
 	// volume instead of crowding the drop-off point and shoving the leader out of it.
-	const bool ringfollower = !needinteraction || entry->kind == NMRiHObjectiveKind::CARRY;
+	// Exception: a MOVETO/ESCAPE objective whose game completer is a small touch
+	// trigger (trigger_once) must NOT use a follower ring - the ring sits 128..224u
+	// away from a 46x34u brush, so if the leader is across the map nobody ever
+	// touches the trigger and the chain stalls forever (observed on nmo_toxteth
+	// boundary_objC, trigger *33). Every bot walks the exact volume center instead.
+	const bool smalltouch = trig != nullptr &&
+		(entry->kind == NMRiHObjectiveKind::MOVETO || entry->kind == NMRiHObjectiveKind::ESCAPE);
+	const bool ringfollower = (!needinteraction && !smalltouch) || entry->kind == NMRiHObjectiveKind::CARRY;
 
 	if (haspos && ringfollower && nmrih_station_spread.GetBool() && !leader)
 	{
@@ -1338,15 +1345,14 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 	{
 		m_objlastenrouteuse = gpGlobals->curtime;
 
-		if (CBaseEntity* blocker = bot->FindNearestUseEntity(160.0f))
+		// Search door/button/gate specifically: a loose ground pickup (walkie-talkie,
+		// shovel) closer to the bot would otherwise win FindNearestUseEntity and the
+		// class filter below would skip the press entirely, leaving the door that
+		// blocks nav to the objective closed forever (observed on nmo_shoreline's
+		// wrld_spawn_BasementDoor2_brush at 216u 3D / 146u flat from the spawn).
+		if (CBaseEntity* blocker = bot->FindNearestDoorEntity(280.0f))
 		{
-			const char* bcls = gamehelpers->GetEntityClassname(blocker);
-
-			if (bcls != nullptr && (std::strstr(bcls, "door") != nullptr ||
-				std::strstr(bcls, "button") != nullptr || std::strstr(bcls, "gate") != nullptr))
-			{
-				bot->ForcePlayerUse(blocker);
-			}
+			bot->ForcePlayerUse(blocker);
 		}
 	}
 
@@ -1469,8 +1475,14 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 				"Holding the weld spot!");
 		}
 
+		// Small touch triggers (e.g. nmo_toxteth boundary_objC, trigger_once *33
+		// at 46x34x22) require the bot's body to enter the brush. The navigator's
+		// default arrival distance stops a bot ~80u short, so pass an explicit tight
+		// reach distance whenever the stand point is a completion volume.
+		const float reachdist = smalltouch ? std::min(24.0f, touchradius * 0.75f) : -1.0f;
+
 		return AITask<CNMRiHBot>::PauseFor(
-			new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, standpos, "NMRiH Objective", false, false),
+			new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, standpos, "NMRiH Objective", false, false, false, reachdist),
 			"Moving to table objective!");
 	}
 

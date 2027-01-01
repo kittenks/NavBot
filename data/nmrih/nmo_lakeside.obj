@@ -16,11 +16,12 @@
 	"test_radio"
 	{
 		"order"	"101"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"test_radio"
 		"candidates"	"radio1_help_button"
 		"goal"	"5.5 -645.4 64.9"
 		"radius"	"320"
+		"trigmodel"	"*3"
 	}
 
 	"find_way_into_cabin_key"
@@ -46,10 +47,11 @@
 	"fuel_gener"
 	{
 		"order"	"104"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"fuel_gener"
 		"goal"	"-1760.0 -1856.0 16.0"
 		"radius"	"320"
+		"trigmodel"	"*29"
 	}
 
 	"reset_trips"
@@ -58,7 +60,7 @@
 		"kind"	"USE"
 		"boundary"	"reset_trips"
 		"candidates"	"reset_trips_button"
-		"goal"	"-322.0 70.0 -127.4"
+		"goal"	"-323.0 45.0 -71.0"
 		"radius"	"320"
 	}
 
@@ -67,7 +69,7 @@
 		"order"	"2"
 		"kind"	"USE"
 		"boundary"	"power_restore_part2"
-		"candidates"	"gen_button1"
+		"candidates"	"gen_relay"
 		"goal"	"-2853.0 -1305.4 -223.7"
 		"radius"	"320"
 	}
@@ -77,8 +79,8 @@
 		"order"	"1"
 		"kind"	"USE"
 		"boundary"	"restore_power_part1"
-		"candidates"	"lift_top_blocker"
-		"goal"	"-2855.2 -977.7 128.3"
+		"candidates"	"power_restore_button"
+		"goal"	"-2516.0 -1384.0 189.7"
 		"radius"	"320"
 	}
 
@@ -95,11 +97,13 @@
 	"weld_computer_room"
 	{
 		"order"	"109"
-		"kind"	"BREAK"
+		"kind"	"BURN"
 		"boundary"	"weld_computer_room"
 		"candidates"	"computer_room_padlock_blocker"
 		"goal"	"256.0 304.0 73.0"
 		"radius"	"320"
+		"tool"	"tool_welder"
+		"trigmodel"	"*48"
 	}
 
 	"fast_way_key_ob"
@@ -115,11 +119,12 @@
 	"find_way_into_cabin_back"
 	{
 		"order"	"111"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"find_way_into_cabin_back"
 		"candidates"	"fence_door"
 		"goal"	"88.0 1552.0 289.9"
 		"radius"	"320"
+		"trigmodel"	"*117"
 	}
 
 	"blow_open_celler"
@@ -147,17 +152,17 @@
 		"order"	"2"
 		"kind"	"USE"
 		"boundary"	"reset_trips2"
-		"candidates"	"reset_trips_button"
-		"goal"	"-330.3 68.9 -127.3"
+		"candidates"	"reset_trips_button2"
+		"goal"	"-323.0 45.0 -71.0"
 		"radius"	"320"
 	}
 
 	"find_out_code"
 	{
 		"order"	"115"
-		"kind"	"CARRY"
+		"kind"	"USE"
 		"boundary"	"find_out_code"
-		"candidates"	"computer_room_planks"
+		"candidates"	"computer_room_key_pad_trigger"
 		"goal"	"242.8 -28.0 73.0"
 		"radius"	"320"
 	}
@@ -175,11 +180,12 @@
 	"use_crank_on_gate"
 	{
 		"order"	"117"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"use_crank_on_gate"
 		"candidates"	"obj_gate_door"
 		"goal"	"-3567.4 1042.1 416.9"
 		"radius"	"320"
+		"trigmodel"	"*126"
 	}
 
 	"power_up"
@@ -187,28 +193,31 @@
 		"order"	"118"
 		"kind"	"USE"
 		"boundary"	"power_up"
-		"candidates"	"power_restore_button"
-		"goal"	"-2579.3 -1358.0 128.2"
+		"candidates"	"power_restore_button2"
+		"goal"	"-2516.0 -1384.0 189.7"
 		"radius"	"320"
 	}
 
 	"weld_open_main_house"
 	{
 		"order"	"119"
-		"kind"	"USE"
+		"kind"	"BURN"
 		"boundary"	"weld_open_main_house"
 		"candidates"	"main_doors_welder_temp"
 		"goal"	"-528.0 -126.0 57.0"
 		"radius"	"320"
+		"tool"	"tool_welder"
+		"trigmodel"	"*130"
 	}
 
 	"find_way_through_tunnel"
 	{
 		"order"	"120"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"find_way_through_tunnel"
 		"goal"	"-3584.0 1760.0 288.0"
 		"radius"	"320"
+		"trigmodel"	"*131"
 	}
 
 	"find_way_into_cabin_back_way"
@@ -224,11 +233,13 @@
 	"find_way_into_cabin_short"
 	{
 		"order"	"122"
-		"kind"	"CARRY"
+		"kind"	"BURN"
 		"boundary"	"find_way_into_cabin_short"
 		"candidates"	"fence_door"
 		"goal"	"84.0 1552.0 289.9"
 		"radius"	"320"
+		"tool"	"tool_welder"
+		"trigmodel"	"*144"
 	}
 
 	"objective1_spawn"

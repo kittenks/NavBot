@@ -15,9 +15,9 @@
 	"Objective_StandBack"
 	{
 		"order"	"101"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"Objective_StandBack"
-		"candidates"	"Bucket_Set"
+		"candidates"	"bombrelay2"
 		"goal"	"-982.0 567.0 -416.0"
 		"radius"	"320"
 	}
@@ -25,18 +25,19 @@
 	"Objective_Lobby_NoWeld"
 	{
 		"order"	"102"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"Objective_Lobby_NoWeld"
 		"goal"	"-996.0 4169.0 -571.0"
 		"radius"	"320"
+		"trigmodel"	"*222"
 	}
 
 	"Objective_Summon_Alt2"
 	{
 		"order"	"2"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"Objective_Summon_Alt2"
-		"candidates"	"Bucket_Set"
+		"candidates"	"BossRelay"
 		"goal"	"-982.0 566.0 -398.0"
 		"radius"	"320"
 	}
@@ -44,10 +45,11 @@
 	"Objective_Drop"
 	{
 		"order"	"104"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"Objective_Drop"
 		"goal"	"-1016.0 3408.0 -357.0"
 		"radius"	"320"
+		"trigmodel"	"*60"
 	}
 
 	"Objective_Attic_Goto"
@@ -71,10 +73,11 @@
 	"Objective_Lobby_1"
 	{
 		"order"	"1"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"Objective_Lobby_1"
 		"goal"	"-996.0 4169.0 -587.0"
 		"radius"	"320"
+		"trigmodel"	"*222"
 	}
 
 	"Objective_Evac"
@@ -89,10 +92,11 @@
 	"Objective_Attic"
 	{
 		"order"	"109"
-		"kind"	"CARRY"
+		"kind"	"USE"
 		"boundary"	"Objective_Attic"
 		"goal"	"1134.0 1998.0 -619.0"
 		"radius"	"320"
+		"candidates"	"AtticDoor"
 	}
 
 	"Objective_Intro"
@@ -129,27 +133,30 @@
 		"order"	"113"
 		"kind"	"USE"
 		"boundary"	"Objective_Power"
-		"goal"	"-2542.0 3946.0 -537.0"
+		"goal"	"-2417.0 3977.0 -559.5"
 		"radius"	"320"
+		"candidates"	"Door_Button"
 	}
 
 	"Objective_Court"
 	{
 		"order"	"114"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"Objective_Court"
 		"goal"	"-984.0 892.0 -528.0"
 		"radius"	"320"
+		"candidates"	"RR"
 	}
 
 	"Objective_Bomb"
 	{
 		"order"	"115"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"Objective_Bomb"
 		"candidates"	"Bomb_BreakWood"
 		"goal"	"-990.0 3524.0 -567.0"
 		"radius"	"320"
+		"trigmodel"	"*261"
 	}
 
 	"Objective_Key_Water"
@@ -169,14 +176,15 @@
 		"candidates"	"ValveRotate"
 		"goal"	"-3146.0 3290.0 -724.0"
 		"radius"	"320"
+		"trigmodel"	"*273"
 	}
 
 	"Objective_Summon_Alt1"
 	{
 		"order"	"1"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"Objective_Summon_Alt1"
-		"candidates"	"Bucket_Set"
+		"candidates"	"BossRelay"
 		"goal"	"-982.0 566.0 -455.0"
 		"radius"	"320"
 	}
@@ -184,9 +192,9 @@
 	"Objective_Summon"
 	{
 		"order"	"119"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"Objective_Summon"
-		"candidates"	"Bucket_Set"
+		"candidates"	"BossRelay"
 		"goal"	"-982.0 566.0 -479.0"
 		"radius"	"320"
 	}
@@ -194,9 +202,9 @@
 	"Objective_Defend"
 	{
 		"order"	"120"
-		"kind"	"DEFEND"
+		"kind"	"USE"
 		"boundary"	"Objective_Defend"
-		"candidates"	"Bucket_Set"
+		"candidates"	"bombrelay"
 		"goal"	"-982.0 567.0 -436.0"
 		"radius"	"320"
 	}

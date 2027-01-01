@@ -6,10 +6,11 @@
 	"obj_enter_sewer"
 	{
 		"order"	"100"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"obj_enter_sewer"
 		"goal"	"-2896.0 3472.0 0.0"
 		"radius"	"320"
+		"trigmodel"	"*57"
 	}
 
 	"obj_enter_inner_quarantine"
@@ -17,7 +18,7 @@
 		"order"	"101"
 		"kind"	"USE"
 		"boundary"	"obj_enter_inner_quarantine"
-		"candidates"	"obj_deepquarantinegate"
+		"candidates"	"relay_deepgate"
 		"goal"	"-1712.0 7488.0 48.0"
 		"radius"	"320"
 	}
@@ -45,8 +46,9 @@
 		"order"	"104"
 		"kind"	"USE"
 		"boundary"	"obj_activate_siren"
-		"goal"	"-709.0 6921.4 1.2"
+		"goal"	"-653.5 6912.0 49.5"
 		"radius"	"320"
+		"candidates"	"siren_button"
 	}
 
 	""
@@ -61,11 +63,12 @@
 	"obj_sewer_get_key"
 	{
 		"order"	"106"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"obj_sewer_get_key"
 		"candidates"	"sewerdoor_obje_2a"
 		"goal"	"-2688.0 5168.0 -240.0"
 		"radius"	"320"
+		"trigmodel"	"*254"
 	}
 
 	"obj_leave_spawn"
@@ -90,19 +93,21 @@
 	"obj_leave_sewer"
 	{
 		"order"	"109"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"obj_leave_sewer"
 		"goal"	"-2240.0 6736.0 16.0"
 		"radius"	"320"
+		"trigmodel"	"*173"
 	}
 
 	"obj_get_wheel"
 	{
 		"order"	"110"
-		"kind"	"CARRY"
+		"kind"	"MOVETO"
 		"boundary"	"obj_get_wheel"
 		"goal"	"-960.0 5744.0 -400.0"
 		"radius"	"320"
+		"trigmodel"	"*79"
 	}
 
 	"obj_fillup_generator_turnon"
@@ -110,37 +115,40 @@
 		"order"	"111"
 		"kind"	"USE"
 		"boundary"	"obj_fillup_generator_turnon"
-		"candidates"	"gc_dummy"
-		"goal"	"-1536.0 2496.0 48.0"
+		"candidates"	"obj_gen_start"
+		"goal"	"-1602.2 2509.0 54.0"
 		"radius"	"320"
 	}
 
 	"obj_get_walkie"
 	{
 		"order"	"112"
-		"kind"	"CARRY"
+		"kind"	"USE"
 		"boundary"	"obj_get_walkie"
-		"goal"	"-2482.0 5928.4 -362.0"
+		"goal"	"-2458.0 5910.0 -392.8"
 		"radius"	"320"
+		"candidates"	"ob_grab_walkie"
 	}
 
 	"obj_wait_for_door"
 	{
 		"order"	"113"
-		"kind"	"DEFEND"
+		"kind"	"MOVETO"
 		"boundary"	"obj_wait_for_door"
 		"candidates"	"obj_gen_start"
 		"goal"	"-1552.0 2496.0 48.0"
 		"radius"	"320"
+		"trigmodel"	"*101"
 	}
 
 	"obj_survive_2mins"
 	{
 		"order"	"2"
-		"kind"	"DEFEND"
+		"kind"	"USE"
 		"boundary"	"obj_survive_2mins"
-		"goal"	"-721.4 6917.6 1.2"
+		"goal"	"-653.5 6912.0 49.5"
 		"radius"	"320"
+		"candidates"	"siren_button"
 	}
 
 }

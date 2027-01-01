@@ -6,10 +6,11 @@
 	"boundary_objA"
 	{
 		"order"	"100"
-		"kind"	"CARRY"
+		"kind"	"USE"
 		"boundary"	"boundary_objA"
 		"goal"	"-488.0 -2072.0 88.0"
 		"radius"	"320"
+		"candidates"	"toxteth_gate2"
 	}
 
 	"boundary_objh"
@@ -18,46 +19,49 @@
 		"kind"	"USE"
 		"boundary"	"boundary_objh"
 		"candidates"	"obj_finale_radio"
-		"goal"	"357.7 -11292.1 292.3"
+		"goal"	"334.0 -11275.0 334.0"
 		"radius"	"320"
 	}
 
 	"boundary_objd"
 	{
 		"order"	"102"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"boundary_objd"
-		"candidates"	"toxteth_2nd_wall"
-		"goal"	"-915.5 -7707.7 128.3"
+		"candidates"	"toxteth_tnt_flame"
+		"goal"	"-948.0 -7571.6 131.2"
 		"radius"	"320"
 	}
 
 	"boundary_objC"
 	{
 		"order"	"103"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"boundary_objC"
 		"candidates"	"toxteth_objc_xpolwall"
 		"goal"	"-1085.8 -3281.3 80.3"
 		"radius"	"320"
+		"trigmodel"	"*60"
 	}
 
 	"boundary_objB"
 	{
 		"order"	"104"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"boundary_objB"
-		"goal"	"-803.9 -2075.6 80.3"
+		"goal"	"-850.0 -2049.0 139.5"
 		"radius"	"320"
+		"candidates"	"toxteth_telephone"
 	}
 
 	"boundary_objf"
 	{
 		"order"	"105"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"boundary_objf"
 		"goal"	"-871.3 -9726.4 128.3"
 		"radius"	"320"
+		"trigmodel"	"*26"
 	}
 
 	"boundary_objE"
@@ -83,10 +87,11 @@
 	"boundary_objI"
 	{
 		"order"	"108"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"boundary_objI"
-		"goal"	"-804.0 -2091.7 80.3"
+		"goal"	"-850.0 -2049.0 139.5"
 		"radius"	"320"
+		"candidates"	"toxteth_telephone_2nd"
 	}
 
 	"boundary_objk"
@@ -104,7 +109,7 @@
 		"order"	"110"
 		"kind"	"USE"
 		"boundary"	"boundary_objL"
-		"candidates"	"chapel_fuzz"
+		"candidates"	"toxteth_chapel_floordoor"
 		"goal"	"-867.7 -6947.0 120.3"
 		"radius"	"320"
 	}
@@ -112,11 +117,13 @@
 	"boundary_objm"
 	{
 		"order"	"111"
-		"kind"	"BREAK"
+		"kind"	"BURN"
 		"boundary"	"boundary_objm"
 		"candidates"	"toxteth_manhole_objK"
 		"goal"	"-1029.7 -2259.2 72.3"
 		"radius"	"320"
+		"tool"	"tool_welder"
+		"trigmodel"	"*86"
 	}
 
 	"boundary_objg_3"
@@ -152,10 +159,11 @@
 	"boundary_objz"
 	{
 		"order"	"115"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"boundary_objz"
 		"goal"	"-894.0 -2666.0 80.0"
 		"radius"	"320"
+		"trigmodel"	"*64"
 	}
 
 }

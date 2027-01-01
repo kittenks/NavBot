@@ -3,33 +3,77 @@
 	"schema"	"1"
 	"map"	"nmo_suzhou"
 
-	"objective20_flarelauncher"
+	"objective01_leavestation"
 	{
-		"order"	"22"
-		"kind"	"BREAK"
-		"boundary"	"objective20_flarelauncher"
-		"candidates"	"radiowindow_breakable"
-		"goal"	"-2020.0 1052.0 768.0"
-		"radius"	"320"
-	}
-
-	"objective12_IEDtires"
-	{
-		"order"	"13"
-		"kind"	"BREAK"
-		"boundary"	"objective12_IEDtires"
-		"goal"	"1920.0 2432.0 704.0"
+		"order"	"1"
+		"kind"	"ESCAPE"
+		"boundary"	"objective01_leavestation"
+		"trigmodel"	"*439"
+		"goal"	"5024.0 -176.0 336.0"
 		"radius"	"320"
 	}
 
 	"objective02_maintenancedetour"
 	{
 		"order"	"2"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"objective02_maintenancedetour"
-		"candidates"	"objective02_maintenancedetour_physdoor"
+		"trigmodel"	"*319,*84,*456"
 		"goal"	"7642.9 -480.0 688.0"
 		"radius"	"320"
+	}
+
+	"objective03_tolindun"
+	{
+		"order"	"3"
+		"kind"	"MOVETO"
+		"boundary"	"objective03_tolindun"
+		"trigmodel"	"*455"
+		"goal"	"5927.1 736.0 704.0"
+		"radius"	"320"
+	}
+
+	"objective04_headout"
+	{
+		"order"	"4"
+		"kind"	"MOVETO"
+		"boundary"	"objective04_headout"
+		"trigmodel"	"*456"
+		"goal"	"4240.0 1216.0 704.0"
+		"radius"	"320"
+	}
+
+	"objective05_oldtown"
+	{
+		"order"	"5"
+		"kind"	"MOVETO"
+		"boundary"	"objective05_oldtown"
+		"trigmodel"	"*454"
+		"goal"	"3696.0 -800.0 704.0"
+		"radius"	"320"
+	}
+
+	"objective06_findgas"
+	{
+		"order"	"6"
+		"kind"	"MOVETO"
+		"boundary"	"objective06_findgas"
+		"candidates"	"Barricade_gascan_prop"
+		"trigmodel"	"*446"
+		"goal"	"3392.0 640.0 672.0"
+		"radius"	"320"
+	}
+
+	"objective07_burngas"
+	{
+		"order"	"7"
+		"kind"	"USE"
+		"boundary"	"objective07_burngas"
+		"tool"	"tool_welder"
+		"trigmodel"	"*451"
+		"goal"	"3392.0 640.0 704.0"
+		"radius"	"320"
+		"candidates"	"burn_Barricade_visualFX_relay"
 	}
 
 	"objective08_extinguishgas"
@@ -37,7 +81,8 @@
 		"order"	"8"
 		"kind"	"BURN"
 		"boundary"	"objective08_extinguishgas"
-		"candidates"	"burn_barricade_planks2"
+		"tool"	"tool_extinguisher"
+		"trigmodel"	"*449"
 		"goal"	"3392.0 640.0 736.0"
 		"radius"	"320"
 	}
@@ -47,7 +92,7 @@
 		"order"	"9"
 		"kind"	"USE"
 		"boundary"	"objective09_crosscanal"
-		"candidates"	"crosscanal_housedoor"
+		"trigmodel"	"*18,*180"
 		"goal"	"3280.0 1792.0 688.0"
 		"radius"	"320"
 	}
@@ -55,9 +100,10 @@
 	"objective10_IEDalley"
 	{
 		"order"	"10"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"objective10_IEDalley"
-		"candidates"	"ied_alley_alt_door"
+		"candidates"	"IED_prop"
+		"trigmodel"	"*450"
 		"goal"	"1808.0 608.0 672.0"
 		"radius"	"320"
 	}
@@ -65,172 +111,33 @@
 	"objective11_welderalley"
 	{
 		"order"	"11"
-		"kind"	"CARRY"
+		"kind"	"USE"
 		"boundary"	"objective11_welderalley"
-		"candidates"	"ied_alley_alt_door"
+		"tool"	"tool_welder"
+		"trigmodel"	"*442"
 		"goal"	"1808.0 608.0 704.0"
 		"radius"	"320"
-	}
-
-	"objective22_burnbabehburn_ignite"
-	{
-		"order"	"24"
-		"kind"	"BURN"
-		"boundary"	"objective22_burnbabehburn_ignite"
-		"candidates"	"radiowindow_breakable"
-		"goal"	"-1952.0 1104.0 800.0"
-		"radius"	"320"
-	}
-
-	"objective04_headout"
-	{
-		"order"	"4"
-		"kind"	"MOVETO"
-		"boundary"	"objective04_headout"
-		"goal"	"4240.0 1216.0 704.0"
-		"radius"	"320"
-	}
-
-	"objective03_tolindun"
-	{
-		"order"	"3"
-		"kind"	"MOVETO"
-		"boundary"	"objective03_tolindun"
-		"goal"	"5927.1 736.0 704.0"
-		"radius"	"320"
-	}
-
-	"objective05_oldtown"
-	{
-		"order"	"5"
-		"kind"	"CARRY"
-		"boundary"	"objective05_oldtown"
-		"candidates"	"welder1"
-		"goal"	"3696.0 -800.0 704.0"
-		"radius"	"320"
-	}
-
-	"objective01_leavestation"
-	{
-		"order"	"1"
-		"kind"	"ESCAPE"
-		"boundary"	"objective01_leavestation"
-		"goal"	"5024.0 -176.0 336.0"
-		"radius"	"320"
-	}
-
-	"objective06_findgas"
-	{
-		"order"	"6"
-		"kind"	"CARRY"
-		"boundary"	"objective06_findgas"
-		"candidates"	"burn_barricade_planks1"
-		"goal"	"3392.0 640.0 672.0"
-		"radius"	"320"
-	}
-
-	"objective07_burngas"
-	{
-		"order"	"7"
-		"kind"	"BURN"
-		"boundary"	"objective07_burngas"
-		"candidates"	"burn_barricade_beams1"
-		"goal"	"3392.0 640.0 704.0"
-		"radius"	"320"
-	}
-
-	"objective23_holdout"
-	{
-		"order"	"25"
-		"kind"	"DEFEND"
-		"boundary"	"objective23_holdout"
-		"goal"	"-2880.0 1024.0 656.3"
-		"radius"	"320"
-	}
-
-	"objective16b_recrosscanal"
-	{
-		"order"	"18"
-		"kind"	"USE"
-		"boundary"	"objective16b_recrosscanal"
-		"goal"	"672.0 976.0 640.0"
-		"radius"	"320"
+		"candidates"	"ied_alley_alt_door"
 	}
 
 	"Objectivemidpoint_intermediate"
 	{
 		"order"	"12"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"Objectivemidpoint_intermediate"
-		"candidates"	"detourtires_alleydoor"
+		"trigmodel"	"*441"
 		"goal"	"2304.0 2680.3 672.0"
 		"radius"	"320"
 	}
 
-	"objective21_burnbabehburn"
+	"objective12_IEDtires"
 	{
-		"order"	"23"
-		"kind"	"BURN"
-		"boundary"	"objective21_burnbabehburn"
-		"candidates"	"radiowindow_breakable"
-		"goal"	"-1952.0 1104.0 784.0"
-		"radius"	"320"
-	}
-
-	"objective19_batteryforradio"
-	{
-		"order"	"21"
-		"kind"	"CARRY"
-		"boundary"	"objective19_batteryforradio"
-		"candidates"	"radiowindow_breakable"
-		"goal"	"-2072.0 1024.0 784.0"
-		"radius"	"320"
-	}
-
-	"objective18_horrifyingrealization"
-	{
-		"order"	"20"
-		"kind"	"BREAK"
-		"boundary"	"objective18_horrifyingrealization"
-		"candidates"	"radiowindow_breakable"
-		"goal"	"-2072.0 1024.0 776.0"
-		"radius"	"320"
-	}
-
-	"objective17_findevac"
-	{
-		"order"	"19"
-		"kind"	"ESCAPE"
-		"boundary"	"objective17_findevac"
-		"goal"	"-1280.0 1152.0 672.0"
-		"radius"	"320"
-	}
-
-	"objective16_truckpuzzle"
-	{
-		"order"	"17"
+		"order"	"13"
 		"kind"	"MOVETO"
-		"boundary"	"objective16_truckpuzzle"
-		"goal"	"640.0 2720.0 832.0"
-		"radius"	"320"
-	}
-
-	"objective15_batterybarricade"
-	{
-		"order"	"16"
-		"kind"	"DEFEND"
-		"boundary"	"objective15_batterybarricade"
-		"candidates"	"objective15_batterybarricade_togglebutton"
-		"goal"	"-722.0 2336.0 656.0"
-		"radius"	"320"
-	}
-
-	"objective14_detourtires"
-	{
-		"order"	"15"
-		"kind"	"MOVETO"
-		"boundary"	"objective14_detourtires"
-		"goal"	"-736.0 3072.0 704.0"
+		"boundary"	"objective12_IEDtires"
+		"candidates"	"IED_prop"
+		"trigmodel"	"*443"
+		"goal"	"1920.0 2432.0 704.0"
 		"radius"	"320"
 	}
 
@@ -239,7 +146,124 @@
 		"order"	"14"
 		"kind"	"BURN"
 		"boundary"	"objective13_extinguishtires"
+		"tool"	"tool_extinguisher"
+		"trigmodel"	"*440"
 		"goal"	"1920.0 2432.0 736.0"
+		"radius"	"320"
+	}
+
+	"objective14_detourtires"
+	{
+		"order"	"15"
+		"kind"	"USE"
+		"boundary"	"objective14_detourtires"
+		"trigmodel"	"*433"
+		"goal"	"-736.0 3072.0 704.0"
+		"radius"	"320"
+		"candidates"	"objective15_batterybarricade_beginnerrelay"
+	}
+
+	"objective15_batterybarricade"
+	{
+		"order"	"16"
+		"kind"	"CARRY"
+		"boundary"	"objective15_batterybarricade"
+		"candidates"	"battery_prop"
+		"trigmodel"	"*453,*43"
+		"goal"	"-722.0 2336.0 656.0"
+		"radius"	"320"
+	}
+
+	"objective16_truckpuzzle"
+	{
+		"order"	"17"
+		"kind"	"MOVETO"
+		"boundary"	"objective16_truckpuzzle"
+		"trigmodel"	"*310"
+		"goal"	"640.0 2720.0 832.0"
+		"radius"	"320"
+	}
+
+	"objective16b_recrosscanal"
+	{
+		"order"	"18"
+		"kind"	"MOVETO"
+		"boundary"	"objective16b_recrosscanal"
+		"trigmodel"	"*27"
+		"goal"	"672.0 976.0 640.0"
+		"radius"	"320"
+	}
+
+	"objective17_findevac"
+	{
+		"order"	"19"
+		"kind"	"MOVETO"
+		"boundary"	"objective17_findevac"
+		"trigmodel"	"*27"
+		"goal"	"-1280.0 1152.0 672.0"
+		"radius"	"320"
+	}
+
+	"objective18_horrifyingrealization"
+	{
+		"order"	"20"
+		"kind"	"USE"
+		"boundary"	"objective18_horrifyingrealization"
+		"trigmodel"	"*15"
+		"goal"	"-2072.0 1024.0 776.0"
+		"radius"	"320"
+		"candidates"	"Finale_objectives_relay"
+	}
+
+	"objective19_batteryforradio"
+	{
+		"order"	"21"
+		"kind"	"USE"
+		"boundary"	"objective19_batteryforradio"
+		"candidates"	"Finale_objectives_relay"
+		"trigmodel"	"*14"
+		"goal"	"-2072.0 1024.0 784.0"
+		"radius"	"320"
+	}
+
+	"objective20_flarelauncher"
+	{
+		"order"	"22"
+		"kind"	"USE"
+		"boundary"	"objective20_flarelauncher"
+		"candidates"	"objective20_flarelauncher_sequence_relay"
+		"trigmodel"	"*20,*21"
+		"goal"	"-2020.0 1052.0 768.0"
+		"radius"	"320"
+	}
+
+	"objective21_burnbabehburn"
+	{
+		"order"	"23"
+		"kind"	"CARRY"
+		"boundary"	"objective21_burnbabehburn"
+		"candidates"	"Evac_burnbabeh_gascan1,Evac_burnbabeh_gascan2,Evac_burnbabeh_gascan3,Evac_burnbabeh_gascan4,Evac_burnbabeh_gascan5"
+		"trigmodel"	"*32,*185"
+		"goal"	"-1952.0 1104.0 784.0"
+		"radius"	"320"
+	}
+
+	"objective22_burnbabehburn_ignite"
+	{
+		"order"	"24"
+		"kind"	"USE"
+		"boundary"	"objective22_burnbabehburn_ignite"
+		"goal"	"-1952.0 1104.0 800.0"
+		"radius"	"320"
+		"candidates"	"Evac_burnbabeh_finish_relay"
+	}
+
+	"objective23_holdout"
+	{
+		"order"	"25"
+		"kind"	"DEFEND"
+		"boundary"	"objective23_holdout"
+		"goal"	"-2880.0 1024.0 656.3"
 		"radius"	"320"
 	}
 

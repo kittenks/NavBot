@@ -1215,6 +1215,59 @@ CBaseEntity* CNMRiHBot::FindNearestUseEntity(float maxrange) const
 	return best;
 }
 
+CBaseEntity* CNMRiHBot::FindNearestDoorEntity(float maxrange) const
+{
+	const Vector origin = GetAbsOrigin();
+	CBaseEntity* best = nullptr;
+	float bestrangesqr = maxrange * maxrange;
+
+	auto func = [&](int index, edict_t* edict, CBaseEntity* entity) -> bool {
+		if (entity == nullptr || entity == GetEntity())
+		{
+			return true;
+		}
+
+		const char* cls = gamehelpers->GetEntityClassname(entity);
+		if (cls == nullptr)
+		{
+			return true;
+		}
+
+		if (std::strstr(cls, "door") == nullptr &&
+			std::strstr(cls, "button") == nullptr &&
+			std::strstr(cls, "gate") == nullptr)
+		{
+			return true;
+		}
+
+		if (extmanager->GetPlayerOfEntity(entity) != nullptr)
+		{
+			return true;
+		}
+
+		// Measure flat distance plus a reduced vertical weight so a door whose
+		// center sits at head height (or at the top of a short stair) is still
+		// reachable from the bot's feet.
+		const Vector center = UtilHelpers::getWorldSpaceCenter(entity);
+		const float dx = center.x - origin.x;
+		const float dy = center.y - origin.y;
+		const float dz = center.z - origin.z;
+		const float rangesqr = dx * dx + dy * dy + dz * dz * 0.25f;
+
+		if (rangesqr < bestrangesqr)
+		{
+			bestrangesqr = rangesqr;
+			best = entity;
+		}
+
+		return true;
+	};
+
+	UtilHelpers::ForEveryEdict(func);
+
+	return best;
+}
+
 // A zombie holds the survivor in place: the engine never sends the alternating stick
 // input a real player would produce, so the bot does it on its own. Triggered only when
 // a hostile is on top of the bot and the bot is effectively not moving.

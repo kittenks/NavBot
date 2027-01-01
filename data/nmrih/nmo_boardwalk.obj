@@ -8,7 +8,7 @@
 		"order"	"100"
 		"kind"	"USE"
 		"boundary"	"Objective_Gauntlet"
-		"candidates"	"BackDoor_Rest"
+		"candidates"	"FFF_R"
 		"goal"	"124.0 -1510.0 129.0"
 		"radius"	"320"
 	}
@@ -16,9 +16,9 @@
 	"Objective_Gas"
 	{
 		"order"	"101"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"Objective_Gas"
-		"candidates"	"BoxBarricade"
+		"candidates"	"BoxBarricade_relay"
 		"goal"	"-1978.0 779.0 101.0"
 		"radius"	"320"
 	}
@@ -26,11 +26,13 @@
 	"Objective_Signal"
 	{
 		"order"	"102"
-		"kind"	"USE"
+		"kind"	"BURN"
 		"boundary"	"Objective_Signal"
 		"candidates"	"gun_button2"
 		"goal"	"-2738.0 708.0 92.0"
 		"radius"	"320"
+		"tool"	"tool_welder"
+		"trigmodel"	"*76"
 	}
 
 	"Objective1_Radio"
@@ -39,7 +41,7 @@
 		"kind"	"USE"
 		"boundary"	"Objective1_Radio"
 		"candidates"	"Radio_button"
-		"goal"	"330.0 270.0 132.0"
+		"goal"	"326.0 264.0 108.0"
 		"radius"	"320"
 	}
 
@@ -67,7 +69,7 @@
 		"order"	"0"
 		"kind"	"USE"
 		"boundary"	"Objective0"
-		"candidates"	"DoorSecret"
+		"candidates"	"Door"
 		"goal"	"514.0 -2188.0 -18.0"
 		"radius"	"320"
 	}
@@ -75,11 +77,12 @@
 	"Objective_Propane"
 	{
 		"order"	"107"
-		"kind"	"BREAK"
+		"kind"	"MOVETO"
 		"boundary"	"Objective_Propane"
 		"candidates"	"Sandbag_Barricade"
 		"goal"	"-794.0 685.0 121.0"
 		"radius"	"320"
+		"trigmodel"	"*331"
 	}
 
 }

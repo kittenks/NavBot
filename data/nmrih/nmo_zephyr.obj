@@ -17,7 +17,7 @@
 		"order"	"10"
 		"kind"	"USE"
 		"boundary"	"objective10_boundary_callready"
-		"candidates"	"obj_callready_button"
+		"candidates"	"objective10_finish"
 		"goal"	"-132.0 2360.0 -20.0"
 		"radius"	"320"
 	}
@@ -28,7 +28,7 @@
 		"kind"	"USE"
 		"boundary"	"objective8_boundary_flipswitch2"
 		"candidates"	"objective8_switch"
-		"goal"	"2500.0 2284.0 -95.8"
+		"goal"	"2497.6 2284.0 -140.0"
 		"radius"	"320"
 	}
 
@@ -47,7 +47,7 @@
 		"order"	"6"
 		"kind"	"USE"
 		"boundary"	"objective6_boundary_turntable"
-		"candidates"	"objective6_turntable_console"
+		"candidates"	"objective6a_event_relay"
 		"goal"	"1332.4 4712.0 -88.0"
 		"radius"	"320"
 	}
@@ -109,6 +109,7 @@
 		"boundary"	"objective4_boundary_radio"
 		"goal"	"-803.7 1240.0 -24.0"
 		"radius"	"320"
+		"candidates"	"objective5c_sequence relay"
 	}
 
 	"objective3_boundary_elevator"
@@ -116,8 +117,8 @@
 		"order"	"3"
 		"kind"	"USE"
 		"boundary"	"objective3_boundary_elevator"
-		"candidates"	"b3_Warehouse_elevator_door21"
-		"goal"	"-1349.5 832.0 -56.0"
+		"candidates"	"b3_elevator_startbutt"
+		"goal"	"-1525.0 648.0 -177.7"
 		"radius"	"320"
 	}
 
@@ -136,7 +137,7 @@
 		"order"	"2"
 		"kind"	"USE"
 		"boundary"	"objective2_anti_boundary_manhole"
-		"candidates"	"obj_manhole"
+		"candidates"	"manhole_rotator"
 		"goal"	"0.0 -448.0 -240.0"
 		"radius"	"320"
 	}
@@ -156,7 +157,7 @@
 		"order"	"1"
 		"kind"	"USE"
 		"boundary"	"objective1_boundary_EscApt"
-		"candidates"	"b2_door1"
+		"candidates"	"b1garage_door"
 		"goal"	"198.1 -448.0 -224.0"
 		"radius"	"320"
 	}

@@ -47,17 +47,18 @@
 		"kind"	"USE"
 		"boundary"	"ukcas2"
 		"candidates"	"vblc"
-		"goal"	"-2014.0 2074.6 -92.8"
+		"goal"	"-2017.2 2072.0 -86.0"
 		"radius"	"320"
 	}
 
 	"pumpgas"
 	{
 		"order"	"105"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"pumpgas"
 		"goal"	"-584.6 -2899.8 99.5"
 		"radius"	"320"
+		"trigmodel"	"*508"
 	}
 
 	"pmp22"
@@ -73,10 +74,11 @@
 	"uwtrllo"
 	{
 		"order"	"107"
-		"kind"	"MOVETO"
+		"kind"	"BREAK"
 		"boundary"	"uwtrllo"
-		"goal"	"-156.0 2128.0 -129.8"
+		"goal"	"-1668.5 2348.0 -65.7"
 		"radius"	"320"
+		"candidates"	"fusebreak"
 	}
 
 	"pbmv"
@@ -86,14 +88,15 @@
 		"boundary"	"pbmv"
 		"goal"	"880.3 360.7 -93.0"
 		"radius"	"320"
+		"candidates"	"bb3r"
 	}
 
 	"ubcdrf"
 	{
 		"order"	"109"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"ubcdrf"
-		"candidates"	"tb"
+		"candidates"	"tntrly"
 		"goal"	"5005.0 -618.4 -444.5"
 		"radius"	"320"
 	}
@@ -106,6 +109,7 @@
 		"candidates"	"wtt"
 		"goal"	"3696.0 3137.0 -91.0"
 		"radius"	"320"
+		"trigmodel"	"*444"
 	}
 
 	"lvitc"
@@ -114,7 +118,7 @@
 		"kind"	"USE"
 		"boundary"	"lvitc"
 		"candidates"	"vic"
-		"goal"	"-1193.9 -2405.6 147.2"
+		"goal"	"-1185.2 -2415.9 141.8"
 		"radius"	"320"
 	}
 
@@ -142,7 +146,7 @@
 		"order"	"114"
 		"kind"	"USE"
 		"boundary"	"ukcacd"
-		"candidates"	"vaccdor"
+		"candidates"	"kcd"
 		"goal"	"-588.1 -43.7 -69.1"
 		"radius"	"320"
 	}
@@ -160,18 +164,19 @@
 	"rsdc"
 	{
 		"order"	"116"
-		"kind"	"CARRY"
+		"kind"	"USE"
 		"boundary"	"rsdc"
 		"goal"	"-2251.3 -2795.6 -96.4"
 		"radius"	"320"
+		"trigmodel"	"*489"
 	}
 
 	"ubcborf"
 	{
 		"order"	"117"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"ubcborf"
-		"candidates"	"pgb"
+		"candidates"	"rlp"
 		"goal"	"2771.6 2238.8 -137.8"
 		"radius"	"320"
 	}
@@ -189,21 +194,23 @@
 	"uchtog"
 	{
 		"order"	"119"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"uchtog"
 		"candidates"	"mrb"
 		"goal"	"816.1 3147.0 -68.8"
 		"radius"	"320"
+		"trigmodel"	"*482"
 	}
 
 	"botl"
 	{
 		"order"	"120"
-		"kind"	"USE"
+		"kind"	"MOVETO"
 		"boundary"	"botl"
 		"candidates"	"cplxdor1a"
 		"goal"	"-39.3 685.3 -83.9"
 		"radius"	"320"
+		"trigmodel"	"*16"
 	}
 
 	"ubrr"
@@ -212,7 +219,7 @@
 		"kind"	"USE"
 		"boundary"	"ubrr"
 		"candidates"	"bilbut"
-		"goal"	"-1921.2 1989.0 -54.8"
+		"goal"	"-1901.0 1985.0 -44.5"
 		"radius"	"320"
 	}
 
@@ -233,6 +240,7 @@
 		"boundary"	"ebsb"
 		"goal"	"-170.0 965.0 -106.3"
 		"radius"	"320"
+		"candidates"	"ecpxt"
 	}
 
 	"rcrr"
@@ -241,7 +249,7 @@
 		"kind"	"USE"
 		"boundary"	"rcrr"
 		"candidates"	"rbutton"
-		"goal"	"1978.0 254.0 -104.2"
+		"goal"	"1994.5 253.0 -74.1"
 		"radius"	"320"
 	}
 
@@ -251,7 +259,7 @@
 		"kind"	"USE"
 		"boundary"	"objective33"
 		"candidates"	"micbutton"
-		"goal"	"-1156.9 -2154.7 147.9"
+		"goal"	"-1163.0 -2143.5 147.4"
 		"radius"	"320"
 	}
 
@@ -268,9 +276,9 @@
 	"break_door"
 	{
 		"order"	"127"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"break_door"
-		"candidates"	"drbrker"
+		"candidates"	"brkdrrly"
 		"goal"	"-1752.8 -2657.7 -84.0"
 		"radius"	"320"
 	}
@@ -283,15 +291,17 @@
 		"candidates"	"rld"
 		"goal"	"1886.5 112.8 -98.5"
 		"radius"	"320"
+		"trigmodel"	"*525"
 	}
 
 	"asp"
 	{
 		"order"	"129"
-		"kind"	"MOVETO"
+		"kind"	"USE"
 		"boundary"	"asp"
 		"goal"	"1215.9 291.3 -85.6"
 		"radius"	"320"
+		"trigmodel"	"*526"
 	}
 
 }
