@@ -1038,10 +1038,15 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 			// The offline table candidates are sometimes stale (entities renamed or removed by the
 			// map author). A CARRY objective still falls back to the nearest prop of the right
 			// class near the completion trigger so the bot performs a genuine pickup instead of
-			// idling. USE/BURN never do: their completion brush IS the target (the offline
+			// idling. BREAK does the same for an UNNAMED breakable: nmo_anxiety obj3's
+			// func_breakable (health 250, OnBreak -> obj3,ObjectiveComplete) carries no
+			// targetname, so the candidates column cannot reference it and the old code let the
+			// bot roam the goal forever; the nearest breakable within work range now gets shot
+			// instead. USE/BURN never do: their completion brush IS the target (the offline
 			// trigmodel column says exactly where to stand), and a nearby door found by class
 			// would drag the bot off the volume the progress bar only fills inside.
-			if (target == nullptr && haspos && entry->kind == NMRiHObjectiveKind::CARRY)
+			if (target == nullptr && haspos &&
+				(entry->kind == NMRiHObjectiveKind::CARRY || entry->kind == NMRiHObjectiveKind::BREAK))
 			{
 				target = FindObjectiveInteractable(entry->kind, pos, radius * 2.0f, &targetorigin);
 			}
@@ -1198,7 +1203,16 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		: (progresseuse
 			? (bot->GetRangeTo(trigcenter) <= 128.0f && weldlos)
 			: (usestand ? (bot->GetRangeTo(standpos) <= standradius)
-				: ((trig != nullptr && leader) ? inside : (bot->GetRangeTo(standpos) <= standradius))));
+				// A carrier stands OVER the volume, not inside it: a floor-level
+				// completion brush (nmo_toxtethdark objC's trigger_once *60 is
+				// 46x34x22 at z 76-98) sits below the carrier's body center, so the
+				// inside test never passes and the delivery case below would never
+				// run - the carrier held the prop at eye height ~80u short of the
+				// volume for the whole round (observed live on nmo_toxtethdark
+				// run #2: item secured, then 400s of held +use and a stall).
+				: ((trig != nullptr && leader)
+					? (carrypicked ? (bot->GetRangeTo(trigcenter) <= 48.0f) : inside)
+					: (bot->GetRangeTo(standpos) <= standradius))));
 
 	// Multi-volume objectives rotate through the trigmodel list: hold the current volume
 	// for a few seconds (long enough for a touch trigger, a prop delivery or a progress
@@ -1478,8 +1492,11 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		// Small touch triggers (e.g. nmo_toxteth boundary_objC, trigger_once *33
 		// at 46x34x22) require the bot's body to enter the brush. The navigator's
 		// default arrival distance stops a bot ~80u short, so pass an explicit tight
-		// reach distance whenever the stand point is a completion volume.
-		const float reachdist = smalltouch ? std::min(24.0f, touchradius * 0.75f) : -1.0f;
+		// reach distance whenever the stand point is a completion volume. A carrier
+		// gets the same tight reach: the dropped prop lands at its feet, so standing
+		// 80u out would drop it far outside the floor-level completion brush.
+		const float reachdist = smalltouch ? std::min(24.0f, touchradius * 0.75f)
+			: (carrypicked && trig != nullptr ? 24.0f : -1.0f);
 
 		return AITask<CNMRiHBot>::PauseFor(
 			new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, standpos, "NMRiH Objective", false, false, false, reachdist),
@@ -1704,6 +1721,38 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 
 			if (carried)
 			{
+				// Drop at the volume: a floor-level completion brush (nmo_toxtethdark
+				// objC's trigger_once *60, 46x34x22 at z 76-98, filtered to propp_objc*
+				// and killing the touching prop) can only be fired by the prop itself,
+				// and a held prop rides at eye height ~60u above it. The carrier has to
+				// let go once it stands over the volume so the game drops the prop onto
+				// the trigger; the cooldown keeps the next grab from snatching the prop
+				// back before it has settled (or been Killed by the trigger it touched).
+				if (trig != nullptr &&
+					(botpos - trigcenter).Length2D() <= 40.0f &&
+					gpGlobals->curtime - m_objlastcarrydrop >= 3.5f)
+				{
+					bot->ClearCarryHold();
+
+					IPlayerController* dropctl = bot->GetControlInterface();
+
+					if (dropctl != nullptr)
+					{
+						dropctl->ReleaseUseButton();
+					}
+
+					m_objinteractset = false;
+					m_objinteracttimer.Invalidate();
+					m_objlastcarrypress = -1000.0f;
+					m_objcarrypressstart = -1000.0f;
+					m_objcarrytruesince = -1.0f;
+					m_objcarrylostsince = -1.0f;
+					m_objlastcarrydrop = gpGlobals->curtime;
+
+					Msg("[NMRiH] CARRY: dropping the item into the completion volume\n");
+					break;
+				}
+
 				// Keep the press alive from the bot's own update: the delivery walk to
 				// the drop-off point suspends this task for the whole route and a lapsed
 				// +use would drop the prop mid-route.
@@ -1759,6 +1808,15 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		// along, the carry check above sends the bot back for it.
 		if (target != nullptr)
 		{
+			// A drop at the volume just happened: let the prop fall, settle and the
+			// trigger resolve (the delivered prop is Killed on touch) before pressing
+			// +use again - an instant press edge would snatch the prop back mid-air
+			// and the delivery would never land inside the brush.
+			if (gpGlobals->curtime - m_objlastcarrydrop < 2.0f)
+			{
+				break;
+			}
+
 			// Stay inside the game's +use trace: it runs 85u from the eye. Measure the
 			// window from the EYE, not the bot's origin - a grabbed prop lifts to eye
 			// height, which pushed the old origin-based distance (64u of eye height
@@ -1950,6 +2008,7 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		m_objwaittimer.Invalidate();
 		m_objinteractset = false;
 		m_objinteracttimer.Invalidate();
+		m_objlastcarrydrop = -1000.0f;
 		m_objtargetidx = 0;
 		m_objtrigidx = 0;
 		m_objtrigrots = 0;
@@ -2165,6 +2224,7 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 				m_objwaittimer.Invalidate();
 				m_objinteractset = false;
 				m_objinteracttimer.Invalidate();
+				m_objlastcarrydrop = -1000.0f;
 				m_objtrigidx = 0;
 				m_objtrigrots = 0;
 				m_objtrigarrived = false;

@@ -30,6 +30,7 @@ public:
 		m_objcarryfaillog(-1000.0f),
 		m_objcarrytruesince(-1.0f),
 		m_objcarrylostsince(-1.0f),
+		m_objlastcarrydrop(-1000.0f),
 		m_carrytrackprop(0.0f, 0.0f, 0.0f),
 		m_carrytrackbot(0.0f, 0.0f, 0.0f),
 		m_carrytrackstamp(-1000.0f),
@@ -102,6 +103,10 @@ private:
 	float m_objcarryfaillog;
 	float m_objcarrytruesince;
 	float m_objcarrylostsince;
+	// Timestamp of the last drop-at-volume release: the prop needs a beat to settle
+	// onto the floor trigger (and the delivered one to be Killed by it) before the
+	// carrier presses +use again, or the press edge snatches the prop back mid-air.
+	float m_objlastcarrydrop;
 	// Carry ground-truth tracking for IsCarriedProp: the last sampled prop and carrier
 	// origins and the last time the prop was seen moving with its carrier. A genuinely
 	// held prop translates with the player (the game only ever moves it that way), which
