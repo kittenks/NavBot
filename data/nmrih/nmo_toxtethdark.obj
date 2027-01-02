@@ -26,11 +26,13 @@
 	"boundary_objd"
 	{
 		"order"	"102"
-		"kind"	"BREAK"
+		"kind"	"CARRY"
 		"boundary"	"boundary_objd"
-		"candidates"	"toxteth_2nd_wall"
-		"goal"	"-915.5 -7707.7 128.3"
+		"candidates"	"propp_objd1,propp_objd2,propp_objd3,propp_objd4,propp_objd5,propp_objd6"
+		"goal"	"-926.99 -7673.5 148.0"
 		"radius"	"320"
+		"trigmodel"	"*25"
+		"postuse"	"toxteth_tnt_flame"
 	}
 
 	"boundary_objC"

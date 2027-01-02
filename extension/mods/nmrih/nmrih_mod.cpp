@@ -709,6 +709,7 @@ bool CNMRiHObjectiveTable::LoadForMap(const char* mapname)
 		entry.trigmodel.assign(sub->GetString("trigmodel", ""));
 		entry.tool.assign(sub->GetString("tool", ""));
 		entry.relay.assign(sub->GetString("relay", ""));
+		entry.postuse.assign(sub->GetString("postuse", ""));
 		entry.radius = sub->GetFloat("radius", 320.0f);
 		entry.order = sub->GetInt("order", 9999);
 		entry.hasgoal = false;

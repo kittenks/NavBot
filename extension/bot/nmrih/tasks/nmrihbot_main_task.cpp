@@ -1050,6 +1050,15 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 					m_objcarrytruesince = -1.0f;
 					// Delivered (or consumed): stop pressing +use for the old prop.
 					bot->ClearCarryHold();
+
+					// A compound objective's prop can only vanish through the map's own
+					// unlock trigger (a health-0 prop is invulnerable to everything else),
+					// so a vanished locked prop means the delivery already landed and the
+					// follow-up use is what completes the objective now.
+					if (!entry->postuse.empty())
+					{
+						m_objcarrydelivered = true;
+					}
 				}
 			}
 		}
@@ -1070,8 +1079,13 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 			// instead. USE/BURN never do: their completion brush IS the target (the offline
 			// trigmodel column says exactly where to stand), and a nearby door found by class
 			// would drag the bot off the volume the progress bar only fills inside.
+			// A compound CARRY objective never class-scans: its candidates are exact, and
+			// after the prop was consumed by the unlock trigger the nearest stray prop of
+			// the right class would only drag the carrier around instead of letting the
+			// postuse branch finish the objective at the follow-up control.
 			if (target == nullptr && haspos &&
-				(entry->kind == NMRiHObjectiveKind::CARRY || entry->kind == NMRiHObjectiveKind::BREAK))
+				((entry->kind == NMRiHObjectiveKind::CARRY && entry->postuse.empty()) ||
+				 entry->kind == NMRiHObjectiveKind::BREAK))
 			{
 				target = FindObjectiveInteractable(entry->kind, pos, radius * 2.0f, &targetorigin);
 			}
@@ -1730,6 +1744,38 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 		// gate above whenever the bot is not there yet.
 		objhold = true;
 
+		// Compound objective (nmo_toxtethdark objd): delivering the prop is only the
+		// first half - the drop unlocks a button whose OnPressed is the map's only
+		// ObjectiveComplete output (the wall it blows up has no OnBreak at all). Once
+		// the prop has landed - dropped into the volume, or consumed mid-carry by the
+		// unlock trigger - walk to the follow-up target and use it. Presses are
+		// throttled: the completion output runs seconds behind the press (objd: 8s) and
+		// a button whose outputs fire a hazard must not be mashed at point blank.
+		if (!entry->postuse.empty() && m_objcarrydelivered)
+		{
+			CBaseEntity* followup = FindFirstCandidate(entry->postuse, pos, nullptr);
+
+			if (followup != nullptr)
+			{
+				const Vector followuporigin = UtilHelpers::getWorldSpaceCenter(followup);
+
+				if (bot->GetRangeTo(followuporigin) > 192.0f)
+				{
+					return AITask<CNMRiHBot>::PauseFor(
+						new CBotSharedGoToPositionTask<CNMRiHBot, CBaseBotPathCost>(bot, followuporigin, "NMRiH PostuseTarget", false, false),
+						"Moving to the objective's follow-up control!");
+				}
+
+				if (gpGlobals->curtime - m_objpostusepress >= 12.0f)
+				{
+					m_objpostusepress = gpGlobals->curtime;
+					bot->ForcePlayerUse(followup);
+				}
+
+				break;
+			}
+		}
+
 		// Carrying: the stand position switched to the drop-off point, so hold course -
 		// but only while the item really came along. The game moves a picked-up prop
 		// with its carrier and nothing else (attached via the carry code, or held in
@@ -1769,6 +1815,10 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 					m_objcarrytruesince = -1.0f;
 					m_objcarrylostsince = -1.0f;
 					m_objlastcarrydrop = gpGlobals->curtime;
+					// Compound objective: the prop is on its way into the volume; once it
+					// lands (or the unlock trigger consumes it) the postuse branch at the
+					// top of this case takes over.
+					m_objcarrydelivered = true;
 
 					Msg("[NMRiH] CARRY: dropping the item into the completion volume\n");
 					break;
@@ -2246,6 +2296,8 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 				m_objinteractset = false;
 				m_objinteracttimer.Invalidate();
 				m_objlastcarrydrop = -1000.0f;
+				m_objcarrydelivered = false;
+				m_objpostusepress = -1000.0f;
 				m_objtrigidx = 0;
 				m_objtrigrots = 0;
 				m_objtrigarrived = false;
@@ -2317,6 +2369,8 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::OnTaskUpdate(CNMRiHBot* bot)
 						m_objwaittimer.Invalidate();
 						m_objinteractset = false;
 						m_objinteracttimer.Invalidate();
+						m_objcarrydelivered = false;
+						m_objpostusepress = -1000.0f;
 					}
 
 					break;

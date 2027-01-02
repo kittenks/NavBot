@@ -36,6 +36,14 @@ struct NMRiHObjectiveEntry
 	// stalling maps whose objective needs the breakable broken several times (nmo_fema
 	// break_door: drbrker -> drbrk2 -> xyxf counter max=3). Empty = no assist.
 	std::string relay;
+	// Optional follow-up USE targetname for a compound CARRY objective: delivering the
+	// prop is only the first half, the map's real completer is a separate entity the bot
+	// must use afterwards (nmo_toxtethdark objd: the TNT prop unlocks func_button
+	// toxteth_tnt_flame, whose OnPressed is the ONLY ObjectiveComplete output - the wall
+	// it blows up has no OnBreak at all). The follow-up runs once the carried prop has
+	// been delivered: dropped into the completion volume or consumed by the unlock
+	// trigger. Empty = plain CARRY.
+	std::string postuse;
 	NMRiHObjectiveKind kind;
 	Vector goal;             // fallback position when the boundary entity is missing
 	float radius;            // how close the bot must be to count as "at the objective"

@@ -31,6 +31,8 @@ public:
 		m_objcarrytruesince(-1.0f),
 		m_objcarrylostsince(-1.0f),
 		m_objlastcarrydrop(-1000.0f),
+		m_objcarrydelivered(false),
+		m_objpostusepress(-1000.0f),
 		m_carrytrackprop(0.0f, 0.0f, 0.0f),
 		m_carrytrackbot(0.0f, 0.0f, 0.0f),
 		m_carrytrackstamp(-1000.0f),
@@ -107,6 +109,17 @@ private:
 	// onto the floor trigger (and the delivered one to be Killed by it) before the
 	// carrier presses +use again, or the press edge snatches the prop back mid-air.
 	float m_objlastcarrydrop;
+	// Compound CARRY objective (postuse): the carried prop has been delivered - dropped
+	// into the completion volume, or consumed by the map's unlock trigger (a health-0
+	// prop is invulnerable to everything else, so "locked prop vanished" can only mean
+	// that). The objective is not complete until the follow-up use target has been used
+	// (nmo_toxtethdark objd: the TNT unlocks func_button toxteth_tnt_flame, whose
+	// OnPressed is the only ObjectiveComplete output).
+	bool m_objcarrydelivered;
+	// Last press of the follow-up use target: the map's completion output runs seconds
+	// behind the press (objd: 8s) and a button whose outputs fire a hazard must not be
+	// mashed at point blank, so presses are throttled far apart.
+	float m_objpostusepress;
 	// Carry ground-truth tracking for IsCarriedProp: the last sampled prop and carrier
 	// origins and the last time the prop was seen moving with its carrier. A genuinely
 	// held prop translates with the player (the game only ever moves it that way), which
