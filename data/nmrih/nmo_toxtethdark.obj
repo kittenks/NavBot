@@ -47,8 +47,9 @@
 	"boundary_objB"
 	{
 		"order"	"104"
-		"kind"	"BREAK"
+		"kind"	"USE"
 		"boundary"	"boundary_objB"
+		"candidates"	"toxteth_telephone"
 		"goal"	"-803.9 -2075.6 80.3"
 		"radius"	"320"
 	}
@@ -108,7 +109,7 @@
 		"order"	"110"
 		"kind"	"USE"
 		"boundary"	"boundary_objL"
-		"candidates"	"chapel_fuzz"
+		"candidates"	"toxteth_chapel_floordoor"
 		"goal"	"-867.7 -6947.0 120.3"
 		"radius"	"320"
 	}

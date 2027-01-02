@@ -1,6 +1,9 @@
 #ifndef __NAVBOT_BOT_SHARED_BREAK_ENTITY_TASK_H_
 #define __NAVBOT_BOT_SHARED_BREAK_ENTITY_TASK_H_
 
+#include <functional>
+#include <utility>
+
 #include <mods/basemod.h>
 #include <util/entprops.h>
 
@@ -19,6 +22,16 @@ public:
 		m_target(entity)
 	{
 	}
+
+	// Optional abort check (NMRiH sets it): the owning mod can signal that the
+	// bot's current objective has moved on - the map completed it through another
+	// route while the bot was still breaking (observed on nmo_toxtethdark objB:
+	// the phone fired ObjectiveComplete while the squad was still shooting a
+	// scanned door, and the break task never ended, so the paused leader stranded
+	// the chain on the next objective). Yielding returns control to the main task,
+	// whose re-pin logic then follows the game to the new objective. Empty = old
+	// behavior (break until the entity is gone).
+	void SetAbortCheck(std::function<bool()> fn) { m_abort = std::move(fn); }
 
 	TaskResult<BotClass> OnTaskStart(BotClass* bot, AITask<BotClass>* pastTask) override
 	{
@@ -63,6 +76,11 @@ public:
 
 	TaskResult<BotClass> OnTaskUpdate(BotClass* bot) override
 	{
+		if (m_abort && m_abort())
+		{
+			return AITask<BotClass>::Done("Objective advanced past this break task!");
+		}
+
 		if (bot->GetMovementInterface()->IsBreakingObstacle())
 		{
 			return AITask<BotClass>::Continue();
@@ -117,6 +135,7 @@ public:
 private:
 	CMeshNavigator m_nav;
 	CHandle<CBaseEntity> m_target;
+	std::function<bool()> m_abort;
 };
 
 #endif // !__NAVBOT_BOT_SHARED_BREAK_ENTITY_TASK_H_

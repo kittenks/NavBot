@@ -228,6 +228,31 @@ CBaseEntity* CNMRiHBotMainTask::FindFirstCandidate(const std::string& candidates
 	return best;
 }
 
+// The break subtask runs while the main task is paused, so the re-pin logic that
+// follows the game's active boundary never runs inside it. When the map completes
+// the objective through another route (nmo_toxtethdark objB: the phone fired
+// ObjectiveComplete while the squad was still shooting a scanned door), an endless
+// break task strands the leader in a dead subtask and the chain stalls on the next
+// objective. The abort check yields the subtask the instant the announced boundary
+// changes, so the main task resumes and re-pins to whatever the game waits for now.
+TaskResult<CNMRiHBot> CNMRiHBotMainTask::PauseForBreakTarget(CBaseEntity* target, const char* reason)
+{
+	auto* breaktask = new CBotSharedBreakEntityTask<CNMRiHBot, CBaseBotPathCost>(target);
+
+	const char* active0 = CNMRiHMod::GetNMRiHMod()->GetActiveBoundaryName();
+	const std::string activeAtSpawn = active0 != nullptr ? active0 : "";
+
+	breaktask->SetAbortCheck([activeAtSpawn]()
+	{
+		const char* active = CNMRiHMod::GetNMRiHMod()->GetActiveBoundaryName();
+
+		return active != nullptr && active[0] != '\0' &&
+			strcasecmp(active, activeAtSpawn.c_str()) != 0;
+	});
+
+	return AITask<CNMRiHBot>::PauseFor(breaktask, reason);
+}
+
 // Real interaction targets per objective kind, discovered from the NMRiH server.dll
 // entity classes: BREAK touches func_physbox/func_breakable, USE drives
 // trigger_progress_use/func_button/trigger_keypad, CARRY picks item_*/tool_* up,
@@ -1595,9 +1620,7 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 			if (entry->kind == NMRiHObjectiveKind::BURN && tcls != nullptr &&
 				(std::strcmp(tcls, "func_breakable") == 0 || std::strcmp(tcls, "func_physbox") == 0))
 			{
-				return AITask<CNMRiHBot>::PauseFor(
-					new CBotSharedBreakEntityTask<CNMRiHBot, CBaseBotPathCost>(target),
-					"Burning through the objective barricade!");
+				return PauseForBreakTarget(target, "Burning through the objective barricade!");
 			}
 
 			// Fire the entity's own use input with the bot as activator on every think
@@ -1691,9 +1714,7 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 				m_objtargetidx = UtilHelpers::IndexOfEntity(target);
 			}
 
-			return AITask<CNMRiHBot>::PauseFor(
-				new CBotSharedBreakEntityTask<CNMRiHBot, CBaseBotPathCost>(target),
-				"Breaking the objective entity!");
+			return PauseForBreakTarget(target, "Breaking the objective entity!");
 		}
 
 		break;

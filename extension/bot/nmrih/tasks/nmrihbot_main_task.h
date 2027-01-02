@@ -131,6 +131,11 @@ private:
 
 	TaskResult<CNMRiHBot> RunTableObjective(CNMRiHBot* bot, const CNMRiHObjectiveTable* table, const NMRiHObjectiveEntry* entry);
 	TaskResult<CNMRiHBot> RunExtraction(CNMRiHBot* bot);
+	// Spawns a break-entity subtask that yields the instant the game's active boundary
+	// moves on: the main task is paused while a subtask runs, so its re-pin logic
+	// cannot follow the game from inside a dead break task (see the abort hook in the
+	// shared break task for the nmo_toxtethdark objB stranding this prevents).
+	TaskResult<CNMRiHBot> PauseForBreakTarget(CBaseEntity* target, const char* reason);
 	// True while this bot stands within weld range and line of sight of the current
 	// objective's trigger_progress_weapon brush: the sustained +attack weld must not be
 	// preempted by the combat branch (nmo_suzhou obj11 alley is a zombie hotspot).
