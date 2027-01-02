@@ -1766,7 +1766,15 @@ TaskResult<CNMRiHBot> CNMRiHBotMainTask::RunTableObjective(CNMRiHBot* bot, const
 						"Moving to the objective's follow-up control!");
 				}
 
-				if (gpGlobals->curtime - m_objpostusepress >= 12.0f)
+				// A momentary rotary button (objk's valve wheel) is turned by the game's
+				// own use code, so it gets the sustained press the USE case gives valves
+				// (ForcePlayerUse holds +use for half a second per call). A func_button
+				// fires OnPressed on a single edge and its outputs may fire a hazard
+				// (objd's flame trap), so those stay throttled far apart.
+				const char* fcls = gamehelpers->GetEntityClassname(followup);
+				const bool rotary = fcls != nullptr && std::strstr(fcls, "rot_button") != nullptr;
+
+				if (rotary || gpGlobals->curtime - m_objpostusepress >= 12.0f)
 				{
 					m_objpostusepress = gpGlobals->curtime;
 					bot->ForcePlayerUse(followup);
