@@ -3025,7 +3025,9 @@ CON_COMMAND(sm_navbot_nmrih_objstatus, "Prints the NMRiH objective chain status 
 			}
 		}
 
-		Msg("[NMRiH]   %s idx=%s entry=\"%s\" kind=%s trig=%d/%d rot=%d arrived=%d L=%d in=%d pw=%d wl=%d tf=%d bf=%d tgt=%d rng=%.0f/%.0f stand=<%.0f, %.0f, %.0f> vol=<%.0f, %.0f, %.0f> age=%.1fs task=\"%s\" \n",
+		const Vector botpos = bot->GetAbsOrigin();
+
+		Msg("[NMRiH]   %s idx=%s entry=\"%s\" kind=%s trig=%d/%d rot=%d arrived=%d L=%d in=%d pw=%d wl=%d tf=%d bf=%d tgt=%d rng=%.0f/%.0f pos=<%.0f, %.0f, %.0f> stand=<%.0f, %.0f, %.0f> vol=<%.0f, %.0f, %.0f> age=%.1fs task=\"%s\" \n",
 			bot->GetDebugIdentifier(), idxstr, key, kind,
 			volcount > 0 ? dbg.trigidx + 1 : 0, volcount,
 			dbg.trigrots,
@@ -3038,6 +3040,7 @@ CON_COMMAND(sm_navbot_nmrih_objstatus, "Prints the NMRiH objective chain status 
 			dbg.boundaryfound ? 1 : 0,
 			dbg.targetfound ? 1 : 0,
 			bot->GetRangeTo(dbg.standpos), dbg.standradius,
+			botpos.x, botpos.y, botpos.z,
 			dbg.standpos.x, dbg.standpos.y, dbg.standpos.z,
 			dbg.trigcenter.x, dbg.trigcenter.y, dbg.trigcenter.z,
 			gpGlobals->curtime - dbg.time,
