@@ -150,9 +150,9 @@
 	"boundary_objC"
 	{
 		"order"	"114"
-		"kind"	"MOVETO"
+		"kind"	"CARRY"
 		"boundary"	"boundary_objC"
-		"candidates"	"toxteth_objc_xpolwall"
+		"candidates"	"propp_objc1,propp_objc2,propp_objc3,propp_objc4"
 		"goal"	"-1020.7 -3266.0 87.0"
 		"radius"	"240"
 		"trigmodel"	"*33"

@@ -36,11 +36,12 @@
 	"boundary_objC"
 	{
 		"order"	"103"
-		"kind"	"BREAK"
+		"kind"	"CARRY"
 		"boundary"	"boundary_objC"
-		"candidates"	"toxteth_objc_xpolwall"
-		"goal"	"-1085.8 -3281.3 80.3"
+		"candidates"	"propp_objc1,propp_objc2,propp_objc3,propp_objc4"
+		"goal"	"-1020.7 -3266.0 87.0"
 		"radius"	"320"
+		"trigmodel"	"*60"
 	}
 
 	"boundary_objB"
@@ -115,11 +116,12 @@
 	"boundary_objm"
 	{
 		"order"	"111"
-		"kind"	"BREAK"
+		"kind"	"BURN"
 		"boundary"	"boundary_objm"
-		"candidates"	"toxteth_manhole_objK"
 		"goal"	"-1029.7 -2259.2 72.3"
 		"radius"	"320"
+		"trigmodel"	"*86"
+		"tool"	"tool_welder"
 	}
 
 	"boundary_objg_3"
